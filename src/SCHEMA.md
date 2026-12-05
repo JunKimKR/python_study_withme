@@ -137,5 +137,6 @@
 
 ## 8. 함께 고치는 파일
 
-- `issues/manifest.json`: `{"issues": [{day, date, title, kind, part, minutes, published_at}]}`. 일차 순서. `minutes`는 시간표 합, `published_at`은 `2026-12-07T04:50:00+09:00` 꼴. 페이지는 이 목록에 있는 호만 보여 준다.
+- `issues/manifest.json`: `{"issues": [{day, date, title, kind, part, minutes, published_at}]}`. 일차 순서, 같은 일차는 한 번만. `date`·`title`·`kind`·`part`는 호와 같고, `minutes`는 시간표 합, `published_at`은 `2026-12-07T04:50:00+09:00` 꼴. 페이지는 이 목록에 있는 호만 보여 준다.
+  - 검증기는 manifest가 있으면 그날 항목까지 확인한다. 그래서 **호 작성 → manifest·journal 갱신 → 검증** 순서로 한다.
 - `src/journal.json`: `{"entries": [{date, day, notes}], "requests": [{date, text, status}]}`. 발행마다 조정 내용을 `entries`에 한 줄 남긴다.

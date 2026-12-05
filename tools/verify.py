@@ -554,6 +554,51 @@ def check_code(issue, harness_path, timeout=10.0):
     return p
 
 
+# ---------------------------------------------------------------- manifest
+
+MANIFEST_KEYS = {"day", "date", "title", "kind", "part", "minutes", "published_at"}
+
+
+def check_manifest(manifest, issue):
+    """issues/manifest.json이 일차 순서·중복 없음이고, 이 호의 항목이 호 내용과 같은지 확인한다."""
+    entries = manifest.get("issues") if isinstance(manifest, dict) else None
+    if not isinstance(entries, list) or not all(isinstance(e, dict) for e in entries):
+        return ['manifest: must be {"issues": [ {...}, ... ]}']
+    p = []
+    days = [e.get("day") for e in entries]
+    if not all(_is_int(d) for d in days):
+        p.append(f"manifest: every entry needs an integer day, got {days}")
+        days = [d for d in days if _is_int(d)]
+    if len(set(days)) != len(days):
+        p.append(f"manifest: duplicate day in {days}")
+    if days != sorted(days):
+        p.append(f"manifest: entries must be in day order, got {days}")
+    if not isinstance(issue, dict):
+        return p
+    day = issue.get("day")
+    mine = [e for e in entries if e.get("day") == day]
+    if not mine:
+        return p + [f"manifest: no entry for day {day}"]
+    entry = mine[0]
+    where = f"manifest day {day}"
+    _unknown_keys(entry, MANIFEST_KEYS, where, p)
+    plan = issue.get("timeplan") if isinstance(issue.get("timeplan"), list) else []
+    want = {"date": issue.get("date"), "title": issue.get("title"), "kind": issue.get("kind"),
+            "part": issue.get("part"),
+            "minutes": sum(t.get("minutes", 0) for t in plan if isinstance(t, dict) and _is_int(t.get("minutes")))}
+    for key, value in want.items():
+        if entry.get(key) != value:
+            p.append(f"{where}: {key} must be {value!r} (same as the issue), got {entry.get(key)!r}")
+    stamp = entry.get("published_at")
+    try:
+        ok = isinstance(stamp, str) and dt.datetime.fromisoformat(stamp).tzinfo is not None
+    except ValueError:
+        ok = False
+    if not ok:
+        p.append(f"{where}: published_at must be an ISO time with offset like 2026-12-07T04:50:00+09:00, got {stamp!r}")
+    return p
+
+
 # ---------------------------------------------------------------- 파일·CLI
 
 def verify_file(issue_path, site_root=None):
@@ -571,6 +616,12 @@ def verify_file(issue_path, site_root=None):
         p.append(f"file name: {issue_path.name} does not match day {day!r} (expected day-NN.json)")
     p += check_structure(issue, curriculum, config)
     p += check_links(issue)
+    manifest_path = root / "issues" / "manifest.json"
+    if manifest_path.exists():
+        try:
+            p += check_manifest(load_json(manifest_path), issue)
+        except ValueError as exc:
+            p.append(f"manifest: cannot read issues/manifest.json: {exc}")
     p += check_code(issue, root / "tools" / "harness.py")
     return p
 
