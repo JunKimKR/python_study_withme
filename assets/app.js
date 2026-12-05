@@ -105,6 +105,18 @@
     return out;
   }
 
+  // 진도: 이번 단계에서는 이번 방문 동안만 메모리에 둔다(브라우저 저장은 다음 단계).
+  const memo = new Map();
+  const store = {
+    getProgress(day) {
+      if (!memo.has(day)) memo.set(day, readProgress(day) || {});
+      return memo.get(day);
+    },
+    patchProgress(day, partial) {
+      Object.assign(this.getProgress(day), partial);
+    },
+  };
+
   const published = () => ((S.manifest && S.manifest.issues) || []).slice().sort((a, b) => a.day - b.day);
   const entryFor = (day) => published().find((e) => e.day === day) || null;
 
@@ -223,9 +235,10 @@
   // ---------------------------------------------------------------- 호 한 권
 
   function renderIssue(issue, notices) {
-    const progress = readProgress(issue.day) || {};
+    const progress = store.getProgress(issue.day);
+    loadHarness().catch(() => {}); // 로컬 파일·복사가 바로 되도록 미리 받아 둔다
     const corners = [];
-    if (issue.quiz && issue.quiz.items && issue.quiz.items.length) corners.push(quizCorner(issue));
+    if (issue.quiz && issue.quiz.items && issue.quiz.items.length) corners.push(quizCorner(issue, progress));
     if (issue.sections && issue.sections.length) corners.push(bodyCorner(issue));
     if (issue.exercises && issue.exercises.length) corners.push(exerciseCorner(issue));
     if (issue.review) corners.push(reviewCorner(issue));
@@ -368,13 +381,13 @@
     return { id, label, node };
   }
 
-  function quizCorner(issue) {
+  function quizCorner(issue, progress) {
     const q = issue.quiz;
     return corner("quiz", "퀴즈", q.title, "보기를 고르면 바로 채점하고 해설을 보여 줘요.",
-      el("ol", { class: "quiz-list" }, q.items.map((item, i) => quizItem(item, i))));
+      el("ol", { class: "quiz-list" }, q.items.map((item, i) => quizItem(item, i, issue.day, progress))));
   }
 
-  function quizItem(item, i) {
+  function quizItem(item, i, day, progress) {
     const out = item.type === "output";
     const li = el("li", { class: "quiz-item", "data-qid": item.id },
       el("div", { class: "q-head" },
@@ -390,7 +403,9 @@
           out ? el("span", { class: "choice-text", text: c }) : inline(c, "span", "choice-text")))),
       el("p", { class: "q-feedback", "aria-live": "polite" }),
       el("div", { class: "q-explain", hidden: true }, md(item.explain)));
-    DATA.set(li, item);
+    DATA.set(li, { item, day });
+    const saved = progress.quiz && progress.quiz[item.id];
+    if (saved && Number.isInteger(saved.pick)) markQuiz(li, item, saved.pick);
     return li;
   }
 
@@ -420,7 +435,7 @@
       el("div", { class: "example-bar" }, btn("실행", "run-example", "small")),
       b.stdin ? el("div", { class: "io io-stdin" }, el("p", { class: "io-label", text: "입력" }), codeBlock(b.stdin, "io-pre")) : null,
       el("figcaption", { class: "io io-expected" }, expectedView(b)),
-      el("div", { class: "io io-actual", "aria-live": "polite", hidden: true }));
+      el("div", { class: "io io-actual", "data-box": "io io-actual", role: "status", hidden: true }));
     DATA.set(fig, b);
     return fig;
   }
@@ -445,8 +460,11 @@
     let n = 0;
     let k = 0;
     const lede = `필수 ${req.length}문제${opt.length ? `, 도전 ${opt.length}문제(선택)` : ""}. 편집기에서 풀고 실행·채점을 눌러요.`;
-    return corner("exercises", "연습문제", "연습문제", lede, issue.exercises.map((e) =>
-      exercise(issue, e, e.optional ? (opt.length > 1 ? `도전 ${++k}` : "도전") : `문제 ${++n}`)));
+    return corner("exercises", "연습문제", "연습문제", lede, [
+      el("p", { class: "editor-help", id: "editor-help",
+        text: "편집기에서 Tab은 4칸 들여쓰기, Ctrl+Enter(맥은 ⌘+Enter)는 실행·채점이에요. 편집기 밖으로 나가려면 Esc를 누른 뒤 Tab을 누르세요." }),
+      issue.exercises.map((e) => exercise(issue, e, e.optional ? (opt.length > 1 ? `도전 ${++k}` : "도전") : `문제 ${++n}`)),
+    ]);
   }
 
   function exercise(issue, e, label) {
@@ -464,7 +482,8 @@
       el("div", { class: "ex-actions" },
         btn("실행·채점", "grade", "primary"), btn("힌트 1", "hint"), btn("정답 보기", "solution"),
         btn("로컬에서 풀기", "local"), btn("복사", "copy"), btn("처음 코드로", "reset")),
-      el("div", { class: "ex-result", role: "status", hidden: true }),
+      el("div", { class: "ex-result", "data-box": "ex-result", role: "status", hidden: true }),
+      el("p", { class: "ex-note", role: "status", hidden: true }),
       el("ol", { class: "hints" }, e.hints.map((h, i) =>
         el("li", { class: "hint", hidden: true }, el("strong", { text: `힌트 ${i + 1}` }), md(h)))),
       el("div", { class: "solution", hidden: true },
@@ -486,7 +505,8 @@
       el("label", { class: "sr-only", for: id, text: label }),
       el("textarea", {
         id, class: "editor", rows: Math.min(Math.max(lines + 2, 6), 24), wrap: "off",
-        spellcheck: "false", autocapitalize: "off", autocomplete: "off", autocorrect: "off", text: code,
+        spellcheck: "false", autocapitalize: "off", autocomplete: "off", autocorrect: "off",
+        "aria-describedby": "editor-help", text: code,
       }));
   }
 
@@ -503,7 +523,8 @@
       el("div", { class: "ex-actions" },
         btn("실행·채점", "grade", "primary"), btn("정답 보기", "solution"), btn("로컬에서 풀기", "local"),
         btn("복사", "copy"), btn("처음 코드로", "reset")),
-      el("div", { class: "ex-result", role: "status", hidden: true }),
+      el("div", { class: "ex-result", "data-box": "ex-result", role: "status", hidden: true }),
+      el("p", { class: "ex-note", role: "status", hidden: true }),
       el("div", { class: "solution", hidden: true },
         el("p", { class: "io-label", text: "고친 코드" }), codeBlock(r.solution), md(r.explain)));
     DATA.set(node, {
@@ -634,6 +655,401 @@
     ]), "진도");
   }
 
+  // ---------------------------------------------------------------- 파이썬 실행기
+
+  const LOADING_TEXT = "파이썬 불러오는 중(처음 한 번, 약 12MB)…";
+  const TIMEOUT_TEXT = "5초를 넘겨서 멈췄어요. 끝나지 않는 반복문이 없는지 확인해 보세요. 다시 실행하면 정상으로 돌아와요.";
+  let runner = null;
+  let queue = Promise.resolve();
+
+  function getRunner() {
+    if (!runner) {
+      runner = new window.PDRunner.Runner({
+        workerUrl: "assets/runner.js",
+        base: window.PYODIDE_BASE || S.config.pyodide_base,
+        harnessUrl: "tools/harness.py",
+        timeoutMs: 5000,
+        initTimeoutMs: 120000,
+      });
+      runner.onstate = (state) => {
+        if (state === "failed") showRunnerBanner();
+        else if (state === "ready") hideRunnerBanner();
+      };
+    }
+    return runner;
+  }
+
+  // 한 번에 하나씩 돌린다. 줄 서 있는 동안 5초 제한 시간이 흐르지 않게 하려는 것.
+  function runPython(request, box) {
+    const job = queue.then(async () => {
+      try {
+        const r = getRunner();
+        if (r.state !== "ready" && box) setBox(box, "loading", el("p", { text: LOADING_TEXT }));
+        return { result: await r.run(request) };
+      } catch (err) {
+        if (err && err.timeout) return { timeout: true };
+        if (err && err.terminated) return { timeout: true };
+        return { failed: true, message: String((err && err.message) || err) };
+      }
+    });
+    queue = job.catch(() => {});
+    return job;
+  }
+
+  function setBox(box, tone, ...kids) {
+    box.hidden = false;
+    box.className = tone ? `${box.dataset.box} ${tone}` : box.dataset.box;
+    box.replaceChildren(...kids.flat(Infinity).filter(Boolean));
+  }
+
+  function showRunnerBanner() {
+    if (document.getElementById("runner-banner")) return;
+    const bar = el("div", { id: "runner-banner", class: "runner-banner", role: "alert" },
+      el("p", {}, el("strong", { text: "파이썬을 불러오지 못했어요." }),
+        " 인터넷 연결을 확인하고 다시 실행해 보세요. 퀴즈와 로컬에서 풀기는 그대로 쓸 수 있어요."),
+      el("button", { type: "button", class: "btn small", text: "닫기", on: { click: () => bar.remove() } }));
+    document.body.append(bar);
+  }
+
+  function hideRunnerBanner() {
+    const bar = document.getElementById("runner-banner");
+    if (bar) bar.remove();
+  }
+
+  const errorLine = (err) => `${err.type}${err.message ? `: ${err.message}` : ""}${err.line ? ` (${err.line}번째 줄)` : ""}`;
+
+  // ---------------------------------------------------------------- 퀴즈
+
+  function onChoice(button) {
+    const li = button.closest(".quiz-item");
+    const data = li && DATA.get(li);
+    if (!data || li.classList.contains("answered")) return;
+    const pick = Number(button.dataset.index);
+    markQuiz(li, data.item, pick);
+    const quiz = { ...(store.getProgress(data.day).quiz || {}) };
+    quiz[data.item.id] = { pick, correct: pick === data.item.answer };
+    store.patchProgress(data.day, { quiz });
+  }
+
+  function markQuiz(li, item, pick) {
+    const correct = pick === item.answer;
+    const mark = (j) => CIRCLED[j] || String(j + 1);
+    li.classList.add("answered");
+    li.querySelectorAll(".choice").forEach((b, j) => {
+      b.setAttribute("aria-disabled", "true");
+      if (j === item.answer) b.classList.add("is-correct");
+      if (j === pick && !correct) b.classList.add("is-wrong");
+    });
+    const fb = li.querySelector(".q-feedback");
+    fb.className = `q-feedback ${correct ? "ok" : "bad"}`;
+    fb.textContent = correct ? `정답이에요. ${mark(pick)}` : `아쉬워요. 고른 답은 ${mark(pick)}, 정답은 ${mark(item.answer)}이에요.`;
+    li.querySelector(".q-explain").hidden = false;
+  }
+
+  // ---------------------------------------------------------------- 예제 실행
+
+  async function runExample(fig, button) {
+    const b = fig && DATA.get(fig);
+    if (!b || button.disabled) return;
+    const box = fig.querySelector(".io-actual");
+    button.disabled = true;
+    try {
+      const res = await runPython({ op: "run_code", code: b.code, stdin: b.stdin || "" }, box);
+      if (res.timeout) {
+        setBox(box, "bad", el("p", { text: TIMEOUT_TEXT }));
+      } else if (!res.result) {
+        setBox(box, "bad", el("p", { text: "파이썬을 불러오지 못해 실행하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 보세요." }));
+      } else {
+        const r = res.result;
+        const unexpected = r.error && r.error.type !== b.error;
+        setBox(box, unexpected ? "bad" : "",
+          el("p", { class: "io-label", text: "실행 결과" }),
+          r.stdout ? codeBlock(r.stdout, "io-pre") : r.error ? null : el("p", { class: "io-empty", text: "출력 없음" }),
+          r.error ? el("p", { class: "io-error", text: errorLine(r.error) }) : null);
+      }
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  // ---------------------------------------------------------------- 연습문제 · AI 검수
+
+  async function grade(art) {
+    const data = art && DATA.get(art);
+    const button = art && art.querySelector('[data-action="grade"]');
+    if (!data || button.disabled) return;
+    const box = art.querySelector(".ex-result");
+    button.disabled = true;
+    try {
+      const code = art.querySelector(".editor").value;
+      const res = await runPython({ op: "run_tests", code, tests: data.ex.tests }, box);
+      recordAttempt(data, res);
+      showGrade(box, res, data.ex.tests);
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  function showGrade(box, res, tests) {
+    if (res.timeout) return setBox(box, "bad", el("p", { text: TIMEOUT_TEXT }));
+    if (!res.result) {
+      return setBox(box, "bad", el("p", { text: "파이썬을 불러오지 못해 채점하지 못했어요. 로컬에서 풀기로 내 컴퓨터에서 채점할 수 있어요." }));
+    }
+    const r = res.result;
+    const out = r.stdout ? [el("p", { class: "io-label", text: "내 코드의 출력" }), codeBlock(r.stdout, "io-pre")] : [];
+    if (r.error) {
+      return setBox(box, "bad",
+        el("p", { text: "코드를 실행하다 멈춰서 테스트를 돌리지 못했어요." }),
+        el("p", { class: "io-error", text: errorLine(r.error) }),
+        out);
+    }
+    if (r.ok) return setBox(box, "ok", el("p", { text: `전부 통과! 테스트 ${r.total}개를 모두 통과했어요.` }), out);
+    const failed = r.results.filter((x) => !x.passed);
+    const pub = failed.filter((x) => !x.hidden);
+    const hidden = failed.length - pub.length;
+    return setBox(box, "bad",
+      el("p", { text: `테스트 ${r.total}개 중 ${failed.length}개 실패 (통과 ${r.passed}개)` }),
+      pub.length ? el("ul", { class: "fail-list" }, pub.map((x) => el("li", {},
+        el("code", { text: tests[x.index].code }),
+        el("span", { text: x.error === "AssertionError" ? "결과가 기대와 달라요" : x.error })))) : null,
+      hidden ? el("p", { class: "fail-hidden", text: `숨김 테스트 ${hidden}개 실패. 0, 음수, 빈 값 같은 경계값을 확인해 보세요.` }) : null,
+      out);
+  }
+
+  function recordAttempt(data, res) {
+    if (!res.result && !res.timeout) return; // 파이썬을 못 불러온 것은 시도로 세지 않는다
+    const r = res.result;
+    const exs = { ...(store.getProgress(data.day).ex || {}) };
+    const prev = exs[data.ex.id] || { passed: false, attempts: 0, best: null };
+    const score = r ? `${r.error ? 0 : r.passed}/${r.total}` : null;
+    const num = (v) => (v ? Number(v.split("/")[0]) : -1);
+    exs[data.ex.id] = {
+      passed: Boolean(prev.passed || (r && r.ok)),
+      attempts: (prev.attempts || 0) + 1,
+      best: num(score) > num(prev.best) ? score : prev.best,
+    };
+    store.patchProgress(data.day, { ex: exs });
+  }
+
+  function attempts(art) {
+    const data = DATA.get(art);
+    const rec = (store.getProgress(data.day).ex || {})[data.ex.id];
+    return rec ? rec.attempts || 0 : 0;
+  }
+
+  function note(art, text, tone) {
+    const p = art.querySelector(".ex-note");
+    p.hidden = false;
+    p.className = tone ? `ex-note ${tone}` : "ex-note";
+    p.textContent = text;
+  }
+
+  function showHint(art, button) {
+    const hints = [...art.querySelectorAll(".hint")];
+    const next = hints.find((h) => h.hidden);
+    if (!next) return;
+    next.hidden = false;
+    const shown = hints.filter((h) => !h.hidden).length;
+    if (shown < hints.length) {
+      button.textContent = `힌트 ${shown + 1}`;
+    } else {
+      button.textContent = "힌트를 다 봤어요";
+      button.disabled = true;
+    }
+  }
+
+  function toggleSolution(art, button) {
+    const sol = art.querySelector(".solution");
+    if (!sol.hidden) {
+      sol.hidden = true;
+      button.textContent = "정답 보기";
+      return;
+    }
+    if (attempts(art) > 0) {
+      revealSolution(art);
+      return;
+    }
+    let gate = art.querySelector(".solution-gate");
+    if (!gate) {
+      gate = el("p", { class: "solution-gate" },
+        el("span", { text: "정답은 한 번 이상 실행해 본 뒤에 열려요." }),
+        el("button", { type: "button", class: "btn small", "data-action": "solution-force", text: "그래도 볼래요" }));
+      art.querySelector(".ex-actions").after(gate);
+    }
+    gate.hidden = false;
+  }
+
+  function revealSolution(art) {
+    art.querySelector(".solution").hidden = false;
+    const gate = art.querySelector(".solution-gate");
+    if (gate) gate.hidden = true;
+    const button = art.querySelector('[data-action="solution"]');
+    if (button) button.textContent = "정답 숨기기";
+  }
+
+  function resetCode(art) {
+    const data = DATA.get(art);
+    const ed = art.querySelector(".editor");
+    if (ed.value === data.starter) return;
+    if (!window.confirm("처음 코드로 되돌릴까요? 지금 쓴 코드는 사라져요.")) return;
+    ed.value = data.starter;
+    ed.dispatchEvent(new Event("input", { bubbles: true }));
+    note(art, "처음 코드로 되돌렸어요.");
+  }
+
+  // ---------------------------------------------------------------- 로컬에서 풀기
+
+  let harnessText = null;
+
+  function loadHarness() {
+    if (harnessText !== null) return Promise.resolve(harnessText);
+    return fetch("tools/harness.py", { cache: "no-cache" })
+      .then((resp) => {
+        if (!resp.ok) throw new Error(`채점기를 받지 못했어요 (HTTP ${resp.status})`);
+        return resp.text();
+      })
+      .then((text) => (harnessText = text));
+  }
+
+  async function localFile(art) {
+    const data = DATA.get(art);
+    const harnessSrc = await loadHarness();
+    const code = art.querySelector(".editor").value;
+    return {
+      name: `day${pad2(data.day)}_${data.ex.id}.py`,
+      text: Core.buildLocalFile({ day: data.day, ex: data.ex, code, harnessSrc }),
+    };
+  }
+
+  async function downloadLocal(art) {
+    try {
+      const { name, text } = await localFile(art);
+      const url = URL.createObjectURL(new Blob([text], { type: "text/x-python;charset=utf-8" }));
+      const a = el("a", { href: url, download: name, hidden: true });
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+      note(art, `${name} 파일을 받았어요. VS Code에서 열고 터미널에서 실행하면 채점 결과가 나와요(맥은 python3 ${name}, 윈도우는 python ${name}).`);
+    } catch (err) {
+      note(art, "파일을 만들지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.", "bad");
+    }
+  }
+
+  async function copyLocal(art) {
+    try {
+      const { text } = await localFile(art);
+      await copyText(text);
+      note(art, "로컬 파일 내용을 복사했어요. VS Code 새 파일에 붙여 넣고 .py로 저장한 뒤 실행하세요.");
+    } catch (err) {
+      note(art, "복사하지 못했어요. 로컬에서 풀기로 파일을 받아 주세요.", "bad");
+    }
+  }
+
+  async function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+      try {
+        await navigator.clipboard.writeText(text);
+        return;
+      } catch (e) {
+        /* 아래 방법으로 다시 시도 */
+      }
+    }
+    const ta = el("textarea", { class: "sr-only", readonly: true, "aria-hidden": "true" });
+    ta.value = text;
+    document.body.append(ta);
+    ta.select();
+    const ok = document.execCommand("copy");
+    ta.remove();
+    if (!ok) throw new Error("copy failed");
+  }
+
+  // ---------------------------------------------------------------- 편집기 키
+
+  // 바뀐 부분만 insertText로 넣어서 Ctrl+Z(되돌리기)가 살아 있게 한다.
+  function replaceValue(ta, text, s, e) {
+    const old = ta.value;
+    let a = 0;
+    while (a < old.length && a < text.length && old[a] === text[a]) a++;
+    let b = 0;
+    while (b < old.length - a && b < text.length - a && old[old.length - 1 - b] === text[text.length - 1 - b]) b++;
+    ta.setSelectionRange(a, old.length - b);
+    let ok = false;
+    try {
+      ok = document.execCommand("insertText", false, text.slice(a, text.length - b));
+    } catch (err) {
+      ok = false;
+    }
+    if (!ok || ta.value !== text) {
+      ta.value = text;
+      ta.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    ta.setSelectionRange(s, e);
+  }
+
+  function onEditorKey(ev) {
+    const ta = ev.target;
+    if (["Shift", "Control", "Alt", "Meta"].includes(ev.key)) return;
+    if (ev.key === "Escape") {
+      ta.dataset.tabOut = "1"; // 다음 Tab은 편집기 밖으로 나간다
+      return;
+    }
+    if (ev.key === "Tab" && !ev.ctrlKey && !ev.altKey && !ev.metaKey) {
+      if (ta.dataset.tabOut) {
+        delete ta.dataset.tabOut;
+        return;
+      }
+      ev.preventDefault();
+      const r = Core.handleTab(ta.value, ta.selectionStart, ta.selectionEnd, ev.shiftKey);
+      replaceValue(ta, r.text, r.s, r.e);
+      return;
+    }
+    delete ta.dataset.tabOut;
+    if (ev.key !== "Enter" || ev.isComposing || ev.keyCode === 229) return;
+    if (ev.ctrlKey || ev.metaKey) {
+      ev.preventDefault();
+      grade(ta.closest(".ex, .review"));
+      return;
+    }
+    if (ev.shiftKey || ev.altKey || ta.selectionStart !== ta.selectionEnd) return;
+    ev.preventDefault();
+    const r = Core.indentOnEnter(ta.value, ta.selectionStart);
+    replaceValue(ta, r.text, r.cursor, r.cursor);
+  }
+
+  // ---------------------------------------------------------------- 이벤트 위임
+
+  function onAppClick(ev) {
+    const target = ev.target instanceof Element ? ev.target : null;
+    if (!target) return;
+    const choice = target.closest(".choice");
+    if (choice) {
+      onChoice(choice);
+      return;
+    }
+    const button = target.closest("button[data-action]");
+    if (!button) return;
+    const action = button.dataset.action;
+    if (action === "run-example") {
+      runExample(button.closest(".example"), button);
+      return;
+    }
+    const art = button.closest(".ex, .review");
+    if (!art) return;
+    if (action === "grade") grade(art);
+    else if (action === "hint") showHint(art, button);
+    else if (action === "solution") toggleSolution(art, button);
+    else if (action === "solution-force") revealSolution(art);
+    else if (action === "local") downloadLocal(art);
+    else if (action === "copy") copyLocal(art);
+    else if (action === "reset") resetCode(art);
+  }
+
+  function onAppKey(ev) {
+    const ta = ev.target;
+    if (ta instanceof HTMLTextAreaElement && ta.classList.contains("editor")) onEditorKey(ev);
+  }
+
   // ---------------------------------------------------------------- 시작
 
   async function boot() {
@@ -654,6 +1070,8 @@
       showError(err);
       return;
     }
+    app.addEventListener("click", onAppClick);
+    app.addEventListener("keydown", onAppKey);
     window.addEventListener("hashchange", route);
     await route();
   }

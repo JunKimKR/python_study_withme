@@ -1,8 +1,11 @@
 // 화면 smoke e2e: node tests/e2e/smoke.mjs → 마지막 줄 "ALL PASS"면 성공.
 // SHOTS_DIR 환경 변수가 있으면 라이트·다크·폰·PC 스크린샷을 그 폴더에 저장한다.
 import { createRequire } from "node:module";
-import { mkdirSync } from "node:fs";
-import { startServer } from "./server.mjs";
+import { mkdirSync, mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { spawnSync } from "node:child_process";
+import { startServer, REPO } from "./server.mjs";
 
 const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");
@@ -11,21 +14,50 @@ const SHOTS = process.env.SHOTS_DIR || "";
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 
 const DAY1_TITLE = "다시 시작: 환경 세팅과 진단";
+const ISSUE1 = JSON.parse(readFileSync(join(REPO, "issues/day-01.json"), "utf8"));
+const E1 = ISSUE1.exercises.find((e) => e.id === "e1");
+const FIRST_EXAMPLE = ISSUE1.sections.flatMap((s) => s.blocks).find((b) => b.type === "code");
+const DL_DIR = mkdtempSync(join(tmpdir(), "pd-smoke-"));
 const server = await startServer(8766);
 const browser = await chromium.launch();
 const failures = [];
 const pageErrors = [];
 
-async function open(hash, { date = "2026-12-07T08:00:00+09:00", width = 1280, height = 900, scheme = "light" } = {}) {
-  const context = await browser.newContext({ viewport: { width, height }, colorScheme: scheme, deviceScaleFactor: 1 });
+async function open(hash, { date = "2026-12-07T08:00:00+09:00", width = 1280, height = 900, scheme = "light", pyodideBase = "/vendor/pyodide/" } = {}) {
+  const context = await browser.newContext({ viewport: { width, height }, colorScheme: scheme, deviceScaleFactor: 1, acceptDownloads: true });
+  await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: server.base });
   await context.route(/fonts\.(googleapis|gstatic)\.com/, (route) => route.abort());
-  await context.addInitScript(() => { window.PYODIDE_BASE = "/vendor/pyodide/"; });
+  await context.addInitScript((base) => { window.PYODIDE_BASE = base; }, pyodideBase);
   const page = await context.newPage();
   page.on("pageerror", (e) => pageErrors.push(`${hash}: ${e.message}`));
   await page.clock.setFixedTime(new Date(date));
   await page.goto(`${server.base}/${hash}`);
   await page.waitForSelector("#app[data-view]", { timeout: 15000 });
   return { page, close: () => context.close() };
+}
+
+const exSel = (eid) => `[data-eid="${eid}"]`;
+const resultText = (page, eid) => page.textContent(`${exSel(eid)} .ex-result`);
+
+// 채점 결과 상자가 '불러오는 중'이 아닌 최종 결과를 보여 줄 때까지 기다린다.
+async function gradeAndWait(page, eid, timeout = 60000) {
+  await page.click(`${exSel(eid)} [data-action="grade"]`);
+  await page.waitForFunction((sel) => {
+    const box = document.querySelector(`${sel} .ex-result`);
+    const btn = document.querySelector(`${sel} [data-action="grade"]`);
+    return box && !box.hidden && !btn.disabled && !box.textContent.includes("불러오는 중");
+  }, exSel(eid), { timeout });
+  return resultText(page, eid);
+}
+
+async function downloadLocal(page, eid) {
+  const [download] = await Promise.all([
+    page.waitForEvent("download", { timeout: 15000 }),
+    page.click(`${exSel(eid)} [data-action="local"]`),
+  ]);
+  const path = join(DL_DIR, `${eid}-${Date.now()}-${download.suggestedFilename()}`);
+  await download.saveAs(path);
+  return { path, name: download.suggestedFilename(), text: readFileSync(path, "utf8") };
 }
 
 async function check(name, fn) {
@@ -113,6 +145,120 @@ try {
       await close();
     });
   }
+
+  // ------------------------------------------------------------ 상호작용 (Task 8)
+
+  await check("quiz: a right pick and a wrong pick show marks and explanations", async () => {
+    const { page, close } = await open("#today");
+    await page.click('.quiz-item[data-qid="q1"] .choice[data-index="0"]');
+    const q1 = '.quiz-item[data-qid="q1"]';
+    expect(await page.locator(`${q1} .choice.is-correct`).count() === 1, "q1 correct mark");
+    expect((await page.textContent(`${q1} .q-feedback`)).includes("정답"), "q1 feedback");
+    expect(await page.isVisible(`${q1} .q-explain`), "q1 explanation visible");
+    await page.click('.quiz-item[data-qid="q2"] .choice[data-index="1"]');
+    const q2 = '.quiz-item[data-qid="q2"]';
+    expect(await page.locator(`${q2} .choice.is-wrong[data-index="1"]`).count() === 1, "q2 wrong mark on the pick");
+    expect(await page.locator(`${q2} .choice.is-correct[data-index="0"]`).count() === 1, "q2 correct answer marked");
+    expect((await page.textContent(`${q2} .q-feedback`)).includes("정답은"), "q2 feedback names the answer");
+    expect(await page.isVisible(`${q2} .q-explain`), "q2 explanation visible");
+    // 답한 문항의 보기는 aria-disabled라 Playwright가 기다리므로 force로 눌러 본다.
+    await page.click('.quiz-item[data-qid="q2"] .choice[data-index="0"]', { force: true });
+    expect(await page.locator(`${q2} .choice.is-wrong[data-index="1"]`).count() === 1, "first answer stays");
+    expect((await page.textContent(`${q2} .q-feedback`)).includes("정답은"), "feedback unchanged");
+    await close();
+  });
+
+  const R = await open("#today");
+  try {
+    await check("first run shows the loading text", async () => {
+      await R.page.click(`${exSel("e1")} [data-action="grade"]`);
+      await R.page.waitForFunction((sel) => (document.querySelector(`${sel} .ex-result`) || {}).textContent?.includes("파이썬 불러오는 중(처음 한 번, 약 12MB)"),
+        exSel("e1"), { timeout: 3000 });
+    });
+
+    await check("starter code: failure count, public test code shown, hidden tests only counted", async () => {
+      await R.page.waitForFunction((sel) => {
+        const box = document.querySelector(`${sel} .ex-result`);
+        return box && !box.textContent.includes("불러오는 중") && !document.querySelector(`${sel} [data-action="grade"]`).disabled;
+      }, exSel("e1"), { timeout: 60000 });
+      const text = await resultText(R.page, "e1");
+      expect(text.includes("5개 중 5개 실패"), text);
+      expect(text.includes("assert c_to_f(100) == 212"), "public test code shown");
+      expect(text.includes("숨김 테스트 4개"), "hidden count shown");
+      for (const t of E1.tests.filter((x) => x.hidden)) expect(!text.includes(t.code), `hidden code leaked: ${t.code}`);
+    });
+
+    await check("solution code passes", async () => {
+      await R.page.fill(`${exSel("e1")} .editor`, E1.solution);
+      const text = await gradeAndWait(R.page, "e1");
+      expect(text.includes("전부 통과"), text);
+    });
+
+    await check("after a run, the solution opens at once", async () => {
+      await R.page.click(`${exSel("e1")} [data-action="solution"]`);
+      expect(await R.page.isVisible(`${exSel("e1")} .solution`), "solution visible");
+    });
+
+    await check("before any run, the solution needs '그래도 볼래요'", async () => {
+      await R.page.click(`${exSel("e2")} [data-action="solution"]`);
+      expect(!(await R.page.isVisible(`${exSel("e2")} .solution`)), "solution must stay hidden");
+      await R.page.click(`${exSel("e2")} button:has-text("그래도 볼래요")`);
+      expect(await R.page.isVisible(`${exSel("e2")} .solution`), "solution visible after 그래도 볼래요");
+    });
+
+    await check("an infinite loop stops after 5 seconds and the next run is normal", async () => {
+      await R.page.fill(`${exSel("e1")} .editor`, "def c_to_f(c):\n    while True:\n        pass\n\nc_to_f(1)\n");
+      const t0 = Date.now();
+      const text = await gradeAndWait(R.page, "e1", 20000);
+      expect(text.includes("5초를 넘겨서 멈췄어요"), text);
+      expect(Date.now() - t0 < 12000, `took ${Date.now() - t0}ms`);
+      await R.page.fill(`${exSel("e1")} .editor`, E1.solution);
+      const again = await gradeAndWait(R.page, "e1");
+      expect(again.includes("전부 통과"), again);
+    });
+
+    await check("running an example shows its output", async () => {
+      const fig = R.page.locator(".example").first();
+      await fig.locator('[data-action="run-example"]').click();
+      await R.page.waitForFunction(() => {
+        const box = document.querySelector(".example .io-actual");
+        return box && !box.hidden && !box.textContent.includes("불러오는 중") && box.textContent.length > 0;
+      }, null, { timeout: 30000 });
+      const text = await fig.locator(".io-actual").textContent();
+      expect(text.includes(FIRST_EXAMPLE.expected.split("\n")[0]), text);
+    });
+
+    await check("local file: the download passes with python3 and the copy button gives the same text", async () => {
+      await R.page.fill(`${exSel("e1")} .editor`, E1.solution);
+      const good = await downloadLocal(R.page, "e1");
+      expect(good.name.endsWith(".py"), good.name);
+      const ok = spawnSync("python3", ["-I", good.path], { cwd: DL_DIR, encoding: "utf8", timeout: 20000 });
+      expect(ok.status === 0, `exit ${ok.status}: ${ok.stdout}${ok.stderr}`);
+      await R.page.click(`${exSel("e1")} [data-action="copy"]`);
+      await R.page.waitForFunction((sel) => (document.querySelector(`${sel} .ex-note`) || {}).textContent?.includes("복사"), exSel("e1"), { timeout: 5000 });
+      const copied = await R.page.evaluate(() => navigator.clipboard.readText());
+      expect(copied === good.text, "copied text differs from the downloaded file");
+      await R.page.fill(`${exSel("e1")} .editor`, E1.starter);
+      const bad = await downloadLocal(R.page, "e1");
+      const fail = spawnSync("python3", ["-I", bad.path], { cwd: DL_DIR, encoding: "utf8", timeout: 20000 });
+      expect(fail.status === 1, `starter should exit 1, got ${fail.status}`);
+    });
+  } finally {
+    await R.close();
+  }
+
+  await check("bad Pyodide base: a banner shows, the quiz and local file keep working", async () => {
+    const { page, close } = await open("#today", { pyodideBase: "/nope/" });
+    const text = await gradeAndWait(page, "e1", 20000);
+    expect(text.includes("불러오지 못해"), text);
+    await page.waitForSelector("#runner-banner", { state: "visible", timeout: 5000 });
+    expect((await page.textContent("#runner-banner")).includes("파이썬을 불러오지 못했어요"), "banner text");
+    await page.click('.quiz-item[data-qid="q1"] .choice[data-index="0"]');
+    expect(await page.isVisible('.quiz-item[data-qid="q1"] .q-explain'), "quiz still works");
+    const file = await downloadLocal(page, "e1");
+    expect(file.text.includes("def c_to_f"), "local file still works");
+    await close();
+  });
 
   await check("screenshots (light, dark, phone, desktop)", async () => {
     for (const [name, opts] of [
