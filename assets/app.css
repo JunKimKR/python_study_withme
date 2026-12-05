@@ -424,6 +424,12 @@ pre.io-pre { background: transparent; border-style: dashed; }
 }
 .ex-tag { padding: .02rem .5rem; border-radius: 4px; background: var(--note-bg); color: var(--ink); font-size: .8125rem; }
 .stars { color: var(--gold); letter-spacing: .08em; }
+.ex-attempts { font-size: .8125rem; font-weight: 600; color: var(--muted); }
+.ex-attempts:empty { display: none; }
+.ex-passed {
+  padding: .02rem .5rem; border-radius: 4px;
+  background: var(--ok-bg); color: var(--ok); font-size: .8125rem; font-weight: 700;
+}
 .ex-title { margin: .1rem 0 0; font-size: 1.3125rem; line-height: 1.4; }
 .tests { margin: 1rem 0; }
 .tests-note { margin: .4rem 0 0; font-size: .875rem; color: var(--muted); }

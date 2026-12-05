@@ -18,22 +18,32 @@ const ISSUE1 = JSON.parse(readFileSync(join(REPO, "issues/day-01.json"), "utf8")
 const E1 = ISSUE1.exercises.find((e) => e.id === "e1");
 const FIRST_EXAMPLE = ISSUE1.sections.flatMap((s) => s.blocks).find((b) => b.type === "code");
 const DL_DIR = mkdtempSync(join(tmpdir(), "pd-smoke-"));
+const Core = require(join(REPO, "assets/core.js"));
+const CONFIG = JSON.parse(readFileSync(join(REPO, "src/config.json"), "utf8"));
 const server = await startServer(8766);
 const browser = await chromium.launch();
 const failures = [];
 const pageErrors = [];
 
-async function open(hash, { date = "2026-12-07T08:00:00+09:00", width = 1280, height = 900, scheme = "light", pyodideBase = "/vendor/pyodide/" } = {}) {
+async function open(hash, { date = "2026-12-07T08:00:00+09:00", width = 1280, height = 900, scheme = "light", pyodideBase = "/vendor/pyodide/", blockStorage = false } = {}) {
   const context = await browser.newContext({ viewport: { width, height }, colorScheme: scheme, deviceScaleFactor: 1, acceptDownloads: true });
   await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: server.base });
   await context.route(/fonts\.(googleapis|gstatic)\.com/, (route) => route.abort());
   await context.addInitScript((base) => { window.PYODIDE_BASE = base; }, pyodideBase);
+  if (blockStorage) {
+    await context.addInitScript(() => {
+      Object.defineProperty(window, "localStorage", {
+        configurable: true,
+        get() { throw new DOMException("blocked for the test", "SecurityError"); },
+      });
+    });
+  }
   const page = await context.newPage();
   page.on("pageerror", (e) => pageErrors.push(`${hash}: ${e.message}`));
   await page.clock.setFixedTime(new Date(date));
   await page.goto(`${server.base}/${hash}`);
   await page.waitForSelector("#app[data-view]", { timeout: 15000 });
-  return { page, close: () => context.close() };
+  return { page, context, close: () => context.close() };
 }
 
 const exSel = (eid) => `[data-eid="${eid}"]`;
@@ -257,6 +267,71 @@ try {
     expect(await page.isVisible('.quiz-item[data-qid="q1"] .q-explain'), "quiz still works");
     const file = await downloadLocal(page, "e1");
     expect(file.text.includes("def c_to_f"), "local file still works");
+    await close();
+  });
+
+  // ------------------------------------------------------------ 저장·진도·학습 보고 (Task 9)
+
+  await check("code and attempts survive a reload", async () => {
+    const { page, close } = await open("#today");
+    const mine = E1.solution + "# 내가 쓴 코드\n";
+    await page.fill(`${exSel("e1")} .editor`, mine);
+    expect((await gradeAndWait(page, "e1")).includes("전부 통과"), "graded");
+    await page.waitForTimeout(1200); // 800ms 뒤에 저장된다
+    await page.reload();
+    await page.waitForSelector("#app[data-view]", { timeout: 15000 });
+    expect(await page.inputValue(`${exSel("e1")} .editor`) === mine, "code kept");
+    expect((await page.textContent(`${exSel("e1")} .ex-attempts`)).includes("시도 1회"), "attempts kept");
+    await page.click(`${exSel("e1")} [data-action="solution"]`);
+    expect(await page.isVisible(`${exSel("e1")} .solution`), "solution opens after a reload (the run counted)");
+    await close();
+  });
+
+  await check("blocked storage: says '이번 방문에만 저장돼요' and everything still works", async () => {
+    const { page, close } = await open("#today", { blockStorage: true });
+    expect((await page.textContent("#app")).includes("이번 방문에만 저장돼요"), "memory-mode notice");
+    await page.click('.quiz-item[data-qid="q1"] .choice[data-index="0"]');
+    expect(await page.isVisible('.quiz-item[data-qid="q1"] .q-explain'), "quiz works");
+    await page.fill(`${exSel("e1")} .editor`, E1.solution);
+    expect((await gradeAndWait(page, "e1")).includes("전부 통과"), "grading works");
+    await page.check("#fb-done");
+    await page.click('a[data-nav="progress"]');
+    await page.waitForSelector('#app[data-view="progress"]');
+    expect((await page.locator(".stat-value").first().textContent()).startsWith("1"), "done counted in memory");
+    expect((await page.textContent("#app")).includes("이번 방문에만 저장돼요"), "notice on the progress page");
+    await close();
+  });
+
+  await check("feedback fills the report link and done shows on #progress", async () => {
+    const { page, close } = await open("#today");
+    await page.check('input[name="rating"][value="4"]');
+    await page.fill("#fb-minutes", "170");
+    await page.fill("#fb-note", "슬라이싱 끝 번호가 헷갈려요");
+    await page.fill("#fb-error", "q3 해설 오타");
+    const expected = Core.reportIssueUrl({
+      repo: CONFIG.repo, day: 1, title: DAY1_TITLE,
+      stats: Core.dayStats(ISSUE1, {}),
+      feedback: { rating: 4, minutes: 170, note: "슬라이싱 끝 번호가 헷갈려요", errorReport: "q3 해설 오타" },
+    });
+    const href = await page.getAttribute(".report-link", "href");
+    expect(href === expected, `href differs:\n${decodeURIComponent(href)}\n---\n${decodeURIComponent(expected)}`);
+    await page.click('.quiz-item[data-qid="q1"] .choice[data-index="0"]');
+    const after = decodeURIComponent(await page.getAttribute(".report-link", "href"));
+    expect(after.includes("퀴즈: 1/10"), "quiz result reaches the report link");
+    await page.check("#fb-done");
+    await page.click('a[data-nav="progress"]');
+    await page.waitForSelector('#app[data-view="progress"]');
+    expect((await page.locator(".stat-value").first().textContent()).startsWith("1"), "1 done issue");
+    expect((await page.textContent("#app")).includes("기기마다 따로 저장돼요"), "device note");
+    await page.waitForTimeout(1200);
+    await page.reload();
+    await page.waitForSelector('#app[data-view="progress"]', { timeout: 15000 });
+    expect((await page.locator(".stat-value").first().textContent()).startsWith("1"), "done survives a reload");
+    await page.click('a[data-nav="today"]');
+    await page.waitForSelector('#app[data-view="issue"]');
+    expect(await page.isChecked('input[name="rating"][value="4"]'), "rating kept");
+    expect(await page.inputValue("#fb-note") === "슬라이싱 끝 번호가 헷갈려요", "note kept");
+    expect(await page.locator(".cal-grid .tile.done").count() === 1, "calendar shows the done day");
     await close();
   });
 

@@ -86,35 +86,138 @@
     return p;
   }
 
-  function readProgress(day) {
+  // ---------------------------------------------------------------- 저장 (이 브라우저의 localStorage)
+
+  // 진도와 코드는 이 브라우저에만 둔다. 저장이 막혀 있으면 이번 방문 동안 메모리에만 둔다.
+  // 쓰기는 마지막 변경 뒤 800ms에 한 번, 저장된 값과 다를 때만 한다. 창을 닫거나 숨길 때는 바로 쓴다.
+  function createStore() {
+    let ls = null;
     try {
-      const raw = window.localStorage.getItem(`pd:progress:day-${pad2(day)}`);
-      const value = raw ? JSON.parse(raw) : null;
-      return value && typeof value === "object" ? value : null;
+      const probe = "pd:probe";
+      window.localStorage.setItem(probe, "1");
+      window.localStorage.removeItem(probe);
+      ls = window.localStorage;
     } catch (e) {
-      return null;
+      ls = null;
     }
+    const cache = new Map(); // 키 → 값(진도는 객체, 코드는 문자열, 지운 코드는 null)
+    const saved = new Map(); // 키 → 저장소에 들어 있는 문자열
+    const dirty = new Set();
+    let timer = null;
+    const progKey = (day) => `pd:progress:day-${pad2(day)}`;
+    const codeKey = (day, eid) => `pd:code:day-${pad2(day)}-${eid}`;
+
+    function readRaw(key) {
+      if (!ls) return null;
+      try {
+        return ls.getItem(key);
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function flush() {
+      clearTimeout(timer);
+      timer = null;
+      for (const key of dirty) {
+        if (!ls) break;
+        const value = cache.get(key);
+        const str = value === null || value === undefined ? null : typeof value === "string" ? value : JSON.stringify(value);
+        if (str === saved.get(key)) continue;
+        try {
+          if (str === null) ls.removeItem(key);
+          else ls.setItem(key, str);
+          saved.set(key, str);
+        } catch (e) {
+          ls = null; // 용량이 찼거나 막혔다: 이번 방문은 메모리로 계속한다
+          api.mode = "memory";
+          if (typeof api.onmode === "function") api.onmode("memory");
+        }
+      }
+      dirty.clear();
+    }
+
+    function touch(key) {
+      if (!ls) return;
+      dirty.add(key);
+      clearTimeout(timer);
+      timer = setTimeout(flush, 800);
+    }
+
+    function getProgress(day) {
+      const key = progKey(day);
+      if (!cache.has(key)) {
+        const raw = readRaw(key);
+        let value = {};
+        try {
+          const parsed = raw ? JSON.parse(raw) : null;
+          if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) value = parsed;
+        } catch (e) {
+          /* 깨진 값은 빈 진도로 본다 */
+        }
+        saved.set(key, raw);
+        cache.set(key, value);
+      }
+      return cache.get(key);
+    }
+
+    function patchProgress(day, partial) {
+      const cur = getProgress(day);
+      const next = { ...cur, ...partial, day };
+      const body = ({ updatedAt, day: _d, ...rest }) => JSON.stringify(rest);
+      if (body(next) === body(cur)) return cur; // 값이 그대로면 쓰지 않는다
+      next.updatedAt = new Date().toISOString();
+      cache.set(progKey(day), next);
+      touch(progKey(day));
+      return next;
+    }
+
+    function getCode(day, eid) {
+      const key = codeKey(day, eid);
+      if (!cache.has(key)) {
+        const raw = readRaw(key);
+        saved.set(key, raw);
+        cache.set(key, raw);
+      }
+      return cache.get(key);
+    }
+
+    function setCode(day, eid, code) {
+      if (getCode(day, eid) === code) return;
+      cache.set(codeKey(day, eid), code);
+      touch(codeKey(day, eid));
+    }
+
+    function allProgress() {
+      const out = {};
+      const add = (key) => {
+        const m = /^pd:progress:day-(\d+)$/.exec(key || "");
+        if (m) out[Number(m[1])] = getProgress(Number(m[1]));
+      };
+      if (ls) {
+        try {
+          for (let i = 0; i < ls.length; i++) add(ls.key(i));
+        } catch (e) {
+          /* 목록을 못 읽으면 메모리에 있는 것만 */
+        }
+      }
+      for (const key of cache.keys()) add(key);
+      return out;
+    }
+
+    const api = { mode: ls ? "local" : "memory", onmode: null, getProgress, patchProgress, getCode, setCode, allProgress, flush };
+    window.addEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "hidden") flush();
+    });
+    return api;
   }
 
-  function allProgress() {
-    const out = {};
-    for (const e of published()) {
-      const p = readProgress(e.day);
-      if (p) out[e.day] = p;
-    }
-    return out;
-  }
-
-  // 진도: 이번 단계에서는 이번 방문 동안만 메모리에 둔다(브라우저 저장은 다음 단계).
-  const memo = new Map();
-  const store = {
-    getProgress(day) {
-      if (!memo.has(day)) memo.set(day, readProgress(day) || {});
-      return memo.get(day);
-    },
-    patchProgress(day, partial) {
-      Object.assign(this.getProgress(day), partial);
-    },
+  const store = createStore();
+  const MEMORY_TEXT = "이 브라우저가 저장을 막고 있어서 진도와 코드는 이번 방문에만 저장돼요. 창을 닫으면 사라져요.";
+  store.onmode = () => {
+    if (app.querySelector(".notice.memory")) return;
+    app.prepend(el("div", { class: "notice memory", role: "status" }, el("p", { class: "wrap wide", text: MEMORY_TEXT })));
   };
 
   const published = () => ((S.manifest && S.manifest.issues) || []).slice().sort((a, b) => a.day - b.day);
@@ -237,6 +340,7 @@
   function renderIssue(issue, notices) {
     const progress = store.getProgress(issue.day);
     loadHarness().catch(() => {}); // 로컬 파일·복사가 바로 되도록 미리 받아 둔다
+    if (store.mode === "memory") notices = notices.concat(MEMORY_TEXT);
     const corners = [];
     if (issue.quiz && issue.quiz.items && issue.quiz.items.length) corners.push(quizCorner(issue, progress));
     if (issue.sections && issue.sections.length) corners.push(bodyCorner(issue));
@@ -244,7 +348,7 @@
     if (issue.review) corners.push(reviewCorner(issue));
     corners.push(wrapupCorner(issue, progress));
     mount("issue", [
-      notices.map((t) => el("div", { class: "notice", role: "status" }, el("p", { class: "wrap wide", text: t }))),
+      notices.map((t) => el("div", { class: t === MEMORY_TEXT ? "notice memory" : "notice", role: "status" }, el("p", { class: "wrap wide", text: t }))),
       cover(issue),
       extras(issue),
       cornerNav(corners),
@@ -321,8 +425,7 @@
   const legendItem = (cls, text) => el("span", { class: "legend-item" }, el("i", { class: `swatch ${cls}`, "aria-hidden": "true" }), text);
 
   function tile(day, iso, isPub, viewDay) {
-    const p = readProgress(day);
-    const done = Boolean(p && p.done);
+    const done = Boolean(isPub && store.getProgress(day).done);
     const isToday = iso === S.today;
     const cls = ["tile", isPub ? "published" : "upcoming"];
     if (done) cls.push("done");
@@ -330,7 +433,7 @@
     if (day === viewDay) cls.push("current");
     const state = [isToday ? "오늘" : null, done ? "끝냄" : isPub ? "나옴" : "아직 안 나옴"].filter(Boolean).join(", ");
     const label = `${day}일차 ${Core.koreanDate(iso)} ${state}`;
-    return el("li", { class: cls.join(" "), style: `--i:${day}`, title: label },
+    return el("li", { class: cls.join(" "), style: `--i:${day}`, title: label, "data-day": day },
       isPub
         ? el("a", { href: `#day-${day}`, "aria-label": label, "aria-current": day === viewDay ? "page" : null }, String(day))
         : el("span", {}, el("span", { "aria-hidden": "true", text: String(day) }), srOnly(label)));
@@ -474,11 +577,12 @@
         el("p", { class: "ex-label" },
           el("span", { text: label }),
           e.tag ? el("span", { class: "ex-tag", text: TAG_LABEL[e.tag] || e.tag }) : null,
-          el("span", { class: "stars" }, el("span", { "aria-hidden": "true", text: "★".repeat(e.stars) }), srOnly(`난이도 별 ${e.stars}개`))),
+          el("span", { class: "stars" }, el("span", { "aria-hidden": "true", text: "★".repeat(e.stars) }), srOnly(`난이도 별 ${e.stars}개`)),
+          exStatus(issue.day, e.id)),
         el("h3", { id: `ex-${e.id}-t`, class: "ex-title", text: e.title })),
       md(e.prompt),
       testsView(pub, e.tests.length - pub.length),
-      editor(`editor-${e.id}`, e.starter, `${label} 코드`),
+      editor(`editor-${e.id}`, store.getCode(issue.day, e.id) ?? e.starter, `${label} 코드`),
       el("div", { class: "ex-actions" },
         btn("실행·채점", "grade", "primary"), btn("힌트 1", "hint"), btn("정답 보기", "solution"),
         btn("로컬에서 풀기", "local"), btn("복사", "copy"), btn("처음 코드로", "reset")),
@@ -490,6 +594,22 @@
         el("p", { class: "io-label", text: "모범답안" }), codeBlock(e.solution), md(e.explain)));
     DATA.set(art, { kind: "exercise", day: issue.day, ex: e, starter: e.starter });
     return art;
+  }
+
+  // 문제 머리의 '시도 N회'와 '통과' 표시
+  function exStatus(day, eid) {
+    const rec = (store.getProgress(day).ex || {})[eid] || {};
+    return [
+      el("span", { class: "ex-attempts", text: rec.attempts ? `시도 ${rec.attempts}회` : "" }),
+      el("span", { class: "ex-passed", text: "통과", hidden: !rec.passed }),
+    ];
+  }
+
+  function updateExStatus(art) {
+    const data = DATA.get(art);
+    const label = art.querySelector(".ex-label");
+    label.querySelectorAll(".ex-attempts, .ex-passed").forEach((n) => n.remove());
+    label.append(...exStatus(data.day, data.ex.id));
   }
 
   function testsView(pub, hidden) {
@@ -515,11 +635,11 @@
     const pub = r.tests.filter((t) => !t.hidden);
     const node = el("article", { class: "review", "data-eid": r.id, id: `ex-${r.id}`, "aria-labelledby": `ex-${r.id}-t` },
       el("header", { class: "ex-head" },
-        el("p", { class: "ex-label" }, el("span", { text: `숨은 버그 ${r.bugs}개` })),
+        el("p", { class: "ex-label" }, el("span", { text: `숨은 버그 ${r.bugs}개` }), exStatus(issue.day, r.id)),
         el("h3", { id: `ex-${r.id}-t`, class: "ex-title", text: r.title })),
       md(r.prompt),
       testsView(pub, r.tests.length - pub.length),
-      editor(`editor-${r.id}`, r.buggy, "AI가 짠 코드"),
+      editor(`editor-${r.id}`, store.getCode(issue.day, r.id) ?? r.buggy, "AI가 짠 코드"),
       el("div", { class: "ex-actions" },
         btn("실행·채점", "grade", "primary"), btn("정답 보기", "solution"), btn("로컬에서 풀기", "local"),
         btn("복사", "copy"), btn("처음 코드로", "reset")),
@@ -552,7 +672,7 @@
 
   function feedbackForm(issue, progress) {
     const field = (label, control) => el("p", { class: "field" }, el("label", { for: control.id, text: label }), control);
-    return el("form", { class: "feedback", "aria-labelledby": "fb-t", on: { submit: (ev) => ev.preventDefault() } },
+    const form = el("form", { class: "feedback", "aria-labelledby": "fb-t", on: { submit: (ev) => ev.preventDefault() } },
       el("h3", { id: "fb-t", text: "학습 보고" }),
       el("fieldset", { class: "rating" },
         el("legend", { text: "난이도" }),
@@ -572,7 +692,59 @@
       el("p", { class: "report-line" },
         el("a", { class: "btn primary report-link", href: reportHref(issue, progress), target: "_blank", rel: "noopener noreferrer", text: "학습 보고 보내기" })),
       el("p", { class: "privacy", text: "학습 보고는 공개 GitHub 이슈로 올라가요. 이름·학교·연락처 같은 개인 정보는 적지 마세요." }),
-      el("p", { class: "privacy", text: "진도는 지금 쓰는 브라우저에 저장돼요. 폰과 PC의 진도는 따로예요." }));
+      el("p", { class: "privacy", text: store.mode === "memory" ? MEMORY_TEXT : "진도는 지금 쓰는 브라우저에 저장돼요. 폰과 PC의 진도는 따로예요." }));
+    DATA.set(form, issue);
+    return form;
+  }
+
+  function readFeedback(form) {
+    const picked = form.querySelector('input[name="rating"]:checked');
+    const raw = form.querySelector("#fb-minutes").value.trim();
+    const minutes = raw === "" ? null : Math.round(Number(raw));
+    return {
+      rating: picked ? Number(picked.value) : null,
+      minutes: Number.isFinite(minutes) && minutes >= 0 ? minutes : null,
+      note: form.querySelector("#fb-note").value,
+      errorReport: form.querySelector("#fb-error").value,
+      done: form.querySelector("#fb-done").checked,
+    };
+  }
+
+  // 학습 보고 링크는 퀴즈·채점·피드백이 바뀔 때마다 다시 만든다.
+  function refreshReport() {
+    const form = app.querySelector("form.feedback");
+    const issue = form && DATA.get(form);
+    const link = form && form.querySelector(".report-link");
+    if (issue && link) link.href = reportHref(issue, store.getProgress(issue.day));
+  }
+
+  function onAppInput(ev) {
+    const t = ev.target;
+    if (!(t instanceof Element)) return;
+    if (t.classList.contains("editor")) {
+      const art = t.closest(".ex, .review");
+      const data = art && DATA.get(art);
+      if (data) store.setCode(data.day, data.ex.id, t.value === data.starter ? null : t.value);
+      return;
+    }
+    const form = t.closest("form.feedback");
+    if (form) {
+      const issue = DATA.get(form);
+      const fb = readFeedback(form);
+      store.patchProgress(issue.day, fb);
+      const cell = document.querySelector(`.cal-grid .tile[data-day="${issue.day}"]`);
+      if (cell) cell.classList.toggle("done", fb.done);
+      refreshReport();
+      return;
+    }
+    if (t.matches("input[data-check]")) {
+      const form2 = app.querySelector("form.feedback");
+      const issue = form2 && DATA.get(form2);
+      if (!issue) return;
+      const checklist = { ...(store.getProgress(issue.day).checklist || {}) };
+      checklist[t.dataset.check] = t.checked;
+      store.patchProgress(issue.day, { checklist });
+    }
   }
 
   function reportHref(issue, progress) {
@@ -591,8 +763,7 @@
         ? `지금까지 ${list.length}개 호가 나왔어요. 끝냄 표시는 이 브라우저에 저장된 진도예요.`
         : "아직 나온 호가 없어요." }),
       el("ol", { class: "archive-list" }, list.map((e) => {
-        const p = readProgress(e.day);
-        const done = Boolean(p && p.done);
+        const done = Boolean(store.getProgress(e.day).done);
         return el("li", { class: done ? "archive-item done" : "archive-item" },
           el("a", { href: `#day-${e.day}` },
             el("span", { class: "a-day", text: `${e.day}일차` }),
@@ -625,7 +796,7 @@
 
   function mapDay(d, entry) {
     const date = Core.dayDate(S.config, d.day);
-    const p = entry ? readProgress(d.day) : null;
+    const p = entry ? store.getProgress(d.day) : null;
     const cls = ["map-day", entry ? "published" : "upcoming"];
     if (date === S.today) cls.push("today");
     if (p && p.done) cls.push("done");
@@ -639,7 +810,7 @@
 
   function showProgress() {
     const list = published();
-    const agg = Core.aggregate(allProgress(), S.manifest, S.today);
+    const agg = Core.aggregate(store.allProgress(), S.manifest, S.today);
     const stat = (label, value, note) => el("div", { class: "stat" },
       el("dt", { class: "stat-label", text: label }),
       el("dd", { class: "stat-value", text: value }),
@@ -652,6 +823,7 @@
         stat("공부한 시간", hoursText(agg.minutes), "마무리에 적은 걸린 시간의 합"),
         stat("퀴즈 정답", `${agg.quizCorrect}/${agg.quizAnswered}`, "푼 문항 중 맞힌 문항")),
       el("p", { class: "privacy", text: "진도는 이 브라우저에만 저장돼요. 기기마다 따로 저장돼요." }),
+      store.mode === "memory" ? el("p", { class: "privacy memory-note", text: MEMORY_TEXT }) : null,
     ]), "진도");
   }
 
@@ -729,6 +901,7 @@
     const quiz = { ...(store.getProgress(data.day).quiz || {}) };
     quiz[data.item.id] = { pick, correct: pick === data.item.answer };
     store.patchProgress(data.day, { quiz });
+    refreshReport();
   }
 
   function markQuiz(li, item, pick) {
@@ -785,6 +958,8 @@
       const res = await runPython({ op: "run_tests", code, tests: data.ex.tests }, box);
       recordAttempt(data, res);
       showGrade(box, res, data.ex.tests);
+      updateExStatus(art);
+      refreshReport();
     } finally {
       button.disabled = false;
     }
@@ -1022,6 +1197,10 @@
   function onAppClick(ev) {
     const target = ev.target instanceof Element ? ev.target : null;
     if (!target) return;
+    if (target.closest(".report-link")) {
+      refreshReport();
+      return;
+    }
     const choice = target.closest(".choice");
     if (choice) {
       onChoice(choice);
@@ -1072,6 +1251,8 @@
     }
     app.addEventListener("click", onAppClick);
     app.addEventListener("keydown", onAppKey);
+    app.addEventListener("input", onAppInput);
+    app.addEventListener("change", onAppInput);
     window.addEventListener("hashchange", route);
     await route();
   }
