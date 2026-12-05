@@ -1,0 +1,9 @@
+{
+  "name": "파이썬 데일리",
+  "start_date": "2026-12-07",
+  "timezone": "Asia/Seoul",
+  "total_days": 50,
+  "skip_dates": [],
+  "pyodide_base": "https://cdn.jsdelivr.net/pyodide/v0.29.5/full/",
+  "repo": "JunKimKR/python_study_withme"
+}
