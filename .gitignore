@@ -1,0 +1,6 @@
+vendor/
+__pycache__/
+.pytest_cache/
+.superpowers/
+node_modules/
+*.pyc
