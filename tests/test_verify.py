@@ -258,6 +258,7 @@ def test_unknown_key_is_reported(v, issue, cur, cfg):
 def manifest_entry(issue, **over):
     entry = {"day": issue["day"], "date": issue["date"], "title": issue["title"], "kind": issue["kind"],
              "part": issue["part"], "minutes": sum(t["minutes"] for t in issue["timeplan"]),
+             "required": sum(1 for e in issue["exercises"] if not e["optional"]),
              "published_at": "2026-12-08T04:50:00+09:00"}
     entry.update(over)
     return entry
@@ -278,9 +279,10 @@ def test_manifest_missing_entry(v, site, issue):
 
 
 def test_manifest_entry_mismatch(v, site, issue):
-    write_manifest(site, [manifest_entry(issue, title="문자열!", minutes=170, published_at="어제")])
+    write_manifest(site, [manifest_entry(issue, title="문자열!", minutes=170, required=9, published_at="어제")])
     probs = v.check_manifest(v.load_json(site / "issues" / "manifest.json"), issue)
     assert has(probs, "manifest", "title") and has(probs, "manifest", "minutes") and has(probs, "published_at"), probs
+    assert has(probs, "manifest", "required"), probs
 
 
 def test_manifest_order_and_duplicates(v, issue):

@@ -59,10 +59,13 @@
 
 | 블록 | 키 | 규칙 |
 |---|---|---|
-| `md` | `text` | 제한된 마크다운(굵게, 인라인 코드, 코드 블록, 목록, 표). HTML은 글자 그대로 보인다 |
+| `md` | `text` | 제한된 마크다운(굵게, 인라인 코드, 코드 블록, `- `·`1. ` 목록, 표, `> ` 인용, `### ` 소제목, `[글](https://docs.python.org/3/…)` 링크). HTML은 글자 그대로 보인다 |
 | `code` | `code`, `expected`, `stdin`(선택), `error`(선택) | 아래 참고 |
 | `pitfall` | `title`, `text` | 흔한 실수 상자 |
 | `note` | `text` | 짧은 참고 |
+
+- `md` 문단 안의 줄바꿈은 화면에서도 줄바꿈이다. 문단은 빈 줄로 나눈다.
+- 표 칸 안에 `|` 글자를 쓰려면 `\|`처럼 역슬래시를 붙인다(JSON 문자열 안에서는 `\\|`).
 
 `code` 블록:
 - 검증기가 전부 실행한다(10초 제한). 브라우저는 5초에서 멈추므로 예제는 1초 안에 끝나게 쓴다.
@@ -137,6 +140,6 @@
 
 ## 8. 함께 고치는 파일
 
-- `issues/manifest.json`: `{"issues": [{day, date, title, kind, part, minutes, published_at}]}`. 일차 순서, 같은 일차는 한 번만. `date`·`title`·`kind`·`part`는 호와 같고, `minutes`는 시간표 합, `published_at`은 `2026-12-07T04:50:00+09:00` 꼴. 페이지는 이 목록에 있는 호만 보여 준다.
+- `issues/manifest.json`: `{"issues": [{day, date, title, kind, part, minutes, required, published_at}]}`. 일차 순서, 같은 일차는 한 번만. `date`·`title`·`kind`·`part`는 호와 같고, `minutes`는 시간표 합, `required`는 필수 문제(`optional: false`) 수, `published_at`은 `2026-12-07T04:50:00+09:00` 꼴. 페이지는 이 목록에 있는 호만 보여 준다.
   - 검증기는 manifest가 있으면 그날 항목까지 확인한다. 그래서 **호 작성 → manifest·journal 갱신 → 검증** 순서로 한다.
 - `src/journal.json`: `{"entries": [{date, day, notes}], "requests": [{date, text, status}]}`. 발행마다 조정 내용을 `entries`에 한 줄 남긴다.

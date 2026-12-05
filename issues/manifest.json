@@ -7,6 +7,7 @@
       "kind": "first",
       "part": 1,
       "minutes": 180,
+      "required": 8,
       "published_at": "2026-12-05T15:46:48+09:00"
     }
   ]

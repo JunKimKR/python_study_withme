@@ -556,7 +556,7 @@ def check_code(issue, harness_path, timeout=10.0):
 
 # ---------------------------------------------------------------- manifest
 
-MANIFEST_KEYS = {"day", "date", "title", "kind", "part", "minutes", "published_at"}
+MANIFEST_KEYS = {"day", "date", "title", "kind", "part", "minutes", "required", "published_at"}
 
 
 def check_manifest(manifest, issue):
@@ -585,7 +585,8 @@ def check_manifest(manifest, issue):
     plan = issue.get("timeplan") if isinstance(issue.get("timeplan"), list) else []
     want = {"date": issue.get("date"), "title": issue.get("title"), "kind": issue.get("kind"),
             "part": issue.get("part"),
-            "minutes": sum(t.get("minutes", 0) for t in plan if isinstance(t, dict) and _is_int(t.get("minutes")))}
+            "minutes": sum(t.get("minutes", 0) for t in plan if isinstance(t, dict) and _is_int(t.get("minutes"))),
+            "required": len([e for e in _dicts(issue.get("exercises")) if e.get("optional") is False])}
     for key, value in want.items():
         if entry.get(key) != value:
             p.append(f"{where}: {key} must be {value!r} (same as the issue), got {entry.get(key)!r}")
