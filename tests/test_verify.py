@@ -289,3 +289,17 @@ def test_manifest_order_and_duplicates(v, issue):
     one = manifest_entry(issue, day=1, date="2026-12-07")
     probs = v.check_manifest({"issues": [manifest_entry(issue), one, manifest_entry(issue)]}, issue)
     assert has(probs, "manifest", "order") and has(probs, "manifest", "duplicate"), probs
+
+
+# --- 브라우저(Pyodide)에서 못 쓰는 모듈 (Task 6) ---
+
+def test_browser_unavailable_module(v, issue, cur, cfg):
+    exercise(issue, "e4")["solution"] = "import sqlite3\n" + exercise(issue, "e4")["solution"]
+    issue["sections"][0]["blocks"].append({"type": "code", "code": "from ssl import create_default_context", "expected": None})
+    probs = v.check_structure(issue, cur, cfg)
+    assert has(probs, "e4", "sqlite3") and has(probs, "s1", "ssl"), probs
+
+
+def test_browser_module_mentioned_in_text_is_fine(v, issue, cur, cfg):
+    issue["sections"][0]["blocks"][0]["text"] += "\n\n```\nimport sqlite3  # 로컬에서 해 봐요\n```"
+    assert v.check_structure(issue, cur, cfg) == []

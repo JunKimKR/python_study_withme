@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head><meta charset="utf-8"><title>runner e2e</title></head>
+<body>
+<p>runner e2e page</p>
+<script src="../../assets/runner-client.js"></script>
+<script>
+  window.makeRunner = (base, opts = {}) => new PDRunner.Runner({
+    workerUrl: "../../assets/runner.js",
+    base,
+    harnessUrl: "../../tools/harness.py",
+    ...opts,
+  });
+</script>
+</body>
+</html>

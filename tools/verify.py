@@ -19,6 +19,9 @@ SOLUTION_TIMEOUT = 2.0
 ID_RE = re.compile(r"^[a-z][a-z0-9_-]{0,31}$")
 URL_RE = re.compile(r"https?://[^\s<>\"'`)\]]+")
 ERROR_NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+# 브라우저 실행기(Pyodide 0.29.5)에서 import가 안 되는 표준 모듈. tests/e2e/runner.mjs로 확인함.
+BROWSER_MISSING = ("sqlite3", "ssl", "lzma", "_pydecimal")
+BROWSER_MISSING_RE = re.compile(r"^\s*(?:import|from)\s+(" + "|".join(BROWSER_MISSING) + r")\b", re.M)
 
 # (최소, 최대). quiz=문항 수, required/optional=문제 수, review=AI 검수 수, minutes=timeplan 합, body=본문 글자 수
 KIND_RULES = {
@@ -308,6 +311,30 @@ def _check_review(review, kind, rules, p):
     return [rid]
 
 
+def _code_fields(issue):
+    """실행되는 코드 문자열들(퀴즈 코드, 예제, 문제·검수의 시작 코드·답·테스트)을 (위치, 코드)로 돌려준다."""
+    quiz = issue.get("quiz")
+    for item in _dicts(quiz.get("items") if isinstance(quiz, dict) else None):
+        if isinstance(item.get("code"), str):
+            yield f"quiz {item.get('id')}", item["code"]
+    for sec in _dicts(issue.get("sections")):
+        for block in _dicts(sec.get("blocks")):
+            if block.get("type") == "code" and isinstance(block.get("code"), str):
+                yield f"section {sec.get('id')}", block["code"]
+    review = issue.get("review")
+    items = [("exercise", e) for e in _dicts(issue.get("exercises"))]
+    if isinstance(review, dict):
+        items.append(("review", review))
+    for label, obj in items:
+        where = f"{label} {obj.get('id')}"
+        for key in ("starter", "solution", "buggy"):
+            if isinstance(obj.get(key), str):
+                yield where, obj[key]
+        for t in _dicts(obj.get("tests")):
+            if isinstance(t.get("code"), str):
+                yield where, t["code"]
+
+
 def check_structure(issue, curriculum, config):
     """형식·분량·달력 규칙을 검사해서 문제 목록을 돌려준다(코드는 실행하지 않는다)."""
     if not isinstance(issue, dict):
@@ -370,6 +397,10 @@ def check_structure(issue, curriculum, config):
         _unknown_keys(wrap, {"summary", "checklist"}, "wrapup", p)
         _texts(wrap.get("summary"), "wrapup: summary", p, count=3)
         _texts(wrap.get("checklist"), "wrapup: checklist", p, minimum=1)
+
+    for where, code in _code_fields(issue):
+        for mod in BROWSER_MISSING_RE.findall(code):
+            p.append(f"{where}: module {mod!r} cannot be imported in the browser runner (Pyodide)")
 
     seen = set()
     for i in ids:
