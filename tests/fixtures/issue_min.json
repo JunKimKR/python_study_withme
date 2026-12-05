@@ -1,0 +1,463 @@
+{
+  "schema": 1,
+  "day": 2,
+  "date": "2026-12-08",
+  "kind": "weekday",
+  "part": 1,
+  "title": "문자열",
+  "subtitle": "글자를 자르고 붙이는 법",
+  "goals": [
+    "인덱싱과 슬라이싱을 쓴다",
+    "주요 메서드를 고른다",
+    "불변성을 설명한다"
+  ],
+  "timeplan": [
+    {
+      "label": "회상 퀴즈",
+      "minutes": 15
+    },
+    {
+      "label": "본문",
+      "minutes": 45
+    },
+    {
+      "label": "연습문제",
+      "minutes": 100
+    },
+    {
+      "label": "AI 코드 검수",
+      "minutes": 15
+    },
+    {
+      "label": "마무리",
+      "minutes": 5
+    }
+  ],
+  "tip": "음수 인덱스는 뒤에서부터 세요.",
+  "quiz": {
+    "title": "회상 퀴즈",
+    "items": [
+      {
+        "id": "q1",
+        "from_day": 1,
+        "type": "output",
+        "prompt": "출력은?",
+        "code": "print(len(\"abc\"))",
+        "choices": [
+          "2",
+          "3",
+          "4"
+        ],
+        "answer": 1,
+        "explain": "글자가 3개예요."
+      },
+      {
+        "id": "q2",
+        "from_day": 1,
+        "type": "output",
+        "prompt": "출력은?",
+        "code": "x = \"py\"\nprint(x * 2)",
+        "choices": [
+          "pypy",
+          "py2",
+          "에러가 나요"
+        ],
+        "answer": 0,
+        "explain": "문자열 곱하기는 반복이에요."
+      },
+      {
+        "id": "q3",
+        "from_day": 1,
+        "type": "choice",
+        "prompt": "f-string에서 값을 넣는 괄호는?",
+        "choices": [
+          "{}",
+          "()",
+          "[]"
+        ],
+        "answer": 0,
+        "explain": "중괄호를 써요."
+      },
+      {
+        "id": "q4",
+        "from_day": 1,
+        "type": "output",
+        "prompt": "출력은?",
+        "code": "print(f\"{3 + 4}\")",
+        "choices": [
+          "3 + 4",
+          "7"
+        ],
+        "answer": 1,
+        "explain": "중괄호 안은 계산돼요."
+      },
+      {
+        "id": "q5",
+        "from_day": 1,
+        "type": "choice",
+        "prompt": "type(3.0)은?",
+        "choices": [
+          "int",
+          "float",
+          "str"
+        ],
+        "answer": 1,
+        "explain": "소수점이 있으면 float예요."
+      }
+    ]
+  },
+  "sections": [
+    {
+      "id": "s1",
+      "title": "인덱싱",
+      "blocks": [
+        {
+          "type": "md",
+          "text": "문자열의 글자는 **0부터** 번호가 붙어요."
+        },
+        {
+          "type": "code",
+          "code": "s = \"python\"\nprint(s[0], s[-1])",
+          "expected": "p n"
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "title": "슬라이싱",
+      "blocks": [
+        {
+          "type": "md",
+          "text": "문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. 문자열은 글자들이 순서대로 놓인 값이라서 번호로 꺼낼 수 있어요. "
+        },
+        {
+          "type": "code",
+          "code": "print(\"python\"[1:4])",
+          "expected": "yth\n"
+        },
+        {
+          "type": "pitfall",
+          "title": "끝 번호는 빠져요",
+          "text": "`s[1:4]`에는 4번 글자가 없어요."
+        }
+      ]
+    },
+    {
+      "id": "s3",
+      "title": "불변성",
+      "blocks": [
+        {
+          "type": "note",
+          "text": "문자열은 바꿀 수 없어요. 새로 만들어야 해요."
+        },
+        {
+          "type": "code",
+          "code": "s = \"abc\"\ns[0] = \"z\"",
+          "expected": null,
+          "error": "TypeError"
+        },
+        {
+          "type": "code",
+          "code": "import random\nprint(random.randint(1, 6))",
+          "expected": null
+        }
+      ]
+    }
+  ],
+  "exercises": [
+    {
+      "id": "e1",
+      "stars": 1,
+      "title": "첫 글자",
+      "prompt": "첫 글자 함수를 완성하세요.",
+      "starter": "def first_char(s):\n    pass\n",
+      "tests": [
+        {
+          "code": "assert first_char(\"abc\") == \"a\"",
+          "hidden": false
+        },
+        {
+          "code": "assert first_char(\"z\") == \"z\"",
+          "hidden": true
+        },
+        {
+          "code": "assert first_char(\"파이썬\") == \"파\"",
+          "hidden": true
+        },
+        {
+          "code": "assert first_char(\"  x\") == \" \"",
+          "hidden": true
+        }
+      ],
+      "hints": [
+        "첫 번째 힌트예요.",
+        "두 번째 힌트예요."
+      ],
+      "solution": "def first_char(s):\n    return s[0]\n",
+      "explain": "해설이에요.",
+      "optional": false
+    },
+    {
+      "id": "e2",
+      "stars": 1,
+      "title": "마지막 글자",
+      "prompt": "마지막 글자 함수를 완성하세요.",
+      "starter": "def last_char(s):\n    pass\n",
+      "tests": [
+        {
+          "code": "assert last_char(\"abc\") == \"c\"",
+          "hidden": false
+        },
+        {
+          "code": "assert last_char(\"z\") == \"z\"",
+          "hidden": true
+        },
+        {
+          "code": "assert last_char(\"파이썬\") == \"썬\"",
+          "hidden": true
+        },
+        {
+          "code": "assert last_char(\"x  \") == \" \"",
+          "hidden": true
+        }
+      ],
+      "hints": [
+        "첫 번째 힌트예요.",
+        "두 번째 힌트예요."
+      ],
+      "solution": "def last_char(s):\n    return s[-1]\n",
+      "explain": "해설이에요.",
+      "optional": false
+    },
+    {
+      "id": "e3",
+      "stars": 1,
+      "title": "외치기",
+      "prompt": "외치기 함수를 완성하세요.",
+      "starter": "def shout(s):\n    pass\n",
+      "tests": [
+        {
+          "code": "assert shout(\"hi\") == \"HI!\"",
+          "hidden": false
+        },
+        {
+          "code": "assert shout(\"\") == \"!\"",
+          "hidden": true
+        },
+        {
+          "code": "assert shout(\"Py\") == \"PY!\"",
+          "hidden": true
+        },
+        {
+          "code": "assert shout(\"a b\") == \"A B!\"",
+          "hidden": true
+        }
+      ],
+      "hints": [
+        "첫 번째 힌트예요.",
+        "두 번째 힌트예요."
+      ],
+      "solution": "def shout(s):\n    return s.upper() + \"!\"\n",
+      "explain": "해설이에요.",
+      "optional": false
+    },
+    {
+      "id": "e4",
+      "stars": 2,
+      "title": "뒤집기",
+      "prompt": "뒤집기 함수를 완성하세요.",
+      "starter": "def reverse(s):\n    pass\n",
+      "tests": [
+        {
+          "code": "assert reverse(\"abc\") == \"cba\"",
+          "hidden": false
+        },
+        {
+          "code": "assert reverse(\"\") == \"\"",
+          "hidden": true
+        },
+        {
+          "code": "assert reverse(\"a\") == \"a\"",
+          "hidden": true
+        },
+        {
+          "code": "assert reverse(\"파이썬\") == \"썬이파\"",
+          "hidden": true
+        }
+      ],
+      "hints": [
+        "첫 번째 힌트예요.",
+        "두 번째 힌트예요."
+      ],
+      "solution": "def reverse(s):\n    return s[::-1]\n",
+      "explain": "해설이에요.",
+      "optional": false
+    },
+    {
+      "id": "e5",
+      "stars": 2,
+      "title": "a 세기",
+      "prompt": "a 세기 함수를 완성하세요.",
+      "starter": "def count_a(s):\n    pass\n",
+      "tests": [
+        {
+          "code": "assert count_a(\"banana\") == 3",
+          "hidden": false
+        },
+        {
+          "code": "assert count_a(\"\") == 0",
+          "hidden": true
+        },
+        {
+          "code": "assert count_a(\"AAA\") == 0",
+          "hidden": true
+        },
+        {
+          "code": "assert count_a(\"a a\") == 2",
+          "hidden": true
+        }
+      ],
+      "hints": [
+        "첫 번째 힌트예요.",
+        "두 번째 힌트예요."
+      ],
+      "solution": "def count_a(s):\n    return s.count(\"a\")\n",
+      "explain": "해설이에요.",
+      "optional": false
+    },
+    {
+      "id": "e6",
+      "stars": 2,
+      "title": "이니셜",
+      "prompt": "이니셜 함수를 완성하세요.",
+      "starter": "def initials(name):\n    pass\n",
+      "tests": [
+        {
+          "code": "assert initials(\"Guido van Rossum\") == \"GvR\"",
+          "hidden": false
+        },
+        {
+          "code": "assert initials(\"Ada\") == \"A\"",
+          "hidden": true
+        },
+        {
+          "code": "assert initials(\"  a  b \") == \"ab\"",
+          "hidden": true
+        },
+        {
+          "code": "assert initials(\"\") == \"\"",
+          "hidden": true
+        }
+      ],
+      "hints": [
+        "첫 번째 힌트예요.",
+        "두 번째 힌트예요."
+      ],
+      "solution": "def initials(name):\n    return \"\".join(w[0] for w in name.split())\n",
+      "explain": "해설이에요.",
+      "optional": false
+    },
+    {
+      "id": "e7",
+      "stars": 3,
+      "title": "회문 검사",
+      "prompt": "회문 검사 함수를 완성하세요.",
+      "starter": "def is_palindrome(s):\n    pass\n",
+      "tests": [
+        {
+          "code": "assert is_palindrome(\"Never odd or even\") is True",
+          "hidden": false
+        },
+        {
+          "code": "assert is_palindrome(\"\") is True",
+          "hidden": true
+        },
+        {
+          "code": "assert is_palindrome(\"ab\") is False",
+          "hidden": true
+        },
+        {
+          "code": "assert is_palindrome(\"A a\") is True",
+          "hidden": true
+        }
+      ],
+      "hints": [
+        "첫 번째 힌트예요.",
+        "두 번째 힌트예요."
+      ],
+      "solution": "def is_palindrome(s):\n    t = s.replace(\" \", \"\").lower()\n    return t == t[::-1]\n",
+      "explain": "해설이에요.",
+      "optional": false
+    },
+    {
+      "id": "e8",
+      "stars": 3,
+      "title": "압축",
+      "prompt": "압축 함수를 완성하세요.",
+      "starter": "def compress(s):\n    pass\n",
+      "tests": [
+        {
+          "code": "assert compress(\"aaab\") == \"a3b1\"",
+          "hidden": false
+        },
+        {
+          "code": "assert compress(\"\") == \"\"",
+          "hidden": true
+        },
+        {
+          "code": "assert compress(\"a\") == \"a1\"",
+          "hidden": true
+        },
+        {
+          "code": "assert compress(\"abba\") == \"a1b2a1\"",
+          "hidden": true
+        }
+      ],
+      "hints": [
+        "첫 번째 힌트예요.",
+        "두 번째 힌트예요."
+      ],
+      "solution": "def compress(s):\n    out = []\n    i = 0\n    while i < len(s):\n        j = i\n        while j < len(s) and s[j] == s[i]:\n            j += 1\n        out.append(f\"{s[i]}{j - i}\")\n        i = j\n    return \"\".join(out)\n",
+      "explain": "해설이에요.",
+      "optional": false
+    }
+  ],
+  "review": {
+    "id": "r1",
+    "title": "가운데 글자",
+    "prompt": "AI가 짠 함수예요. 버그를 찾아 고치세요.",
+    "buggy": "def middle(s):\n    return s[len(s) / 2]\n",
+    "tests": [
+      {
+        "code": "assert middle(\"abc\") == \"b\"",
+        "hidden": false
+      },
+      {
+        "code": "assert middle(\"a\") == \"a\"",
+        "hidden": true
+      },
+      {
+        "code": "assert middle(\"abcd\") == \"c\"",
+        "hidden": true
+      },
+      {
+        "code": "assert middle(\"파이썬\") == \"이\"",
+        "hidden": true
+      }
+    ],
+    "solution": "def middle(s):\n    return s[len(s) // 2]\n",
+    "explain": "`/`는 실수를 만들어서 인덱스로 못 써요. `//`를 써요.",
+    "bugs": 1
+  },
+  "wrapup": {
+    "summary": [
+      "인덱스는 0부터",
+      "슬라이스 끝은 빠짐",
+      "문자열은 불변"
+    ],
+    "checklist": [
+      "s[-1]의 뜻을 말할 수 있다",
+      "s[::-1]을 쓸 수 있다"
+    ]
+  }
+}
