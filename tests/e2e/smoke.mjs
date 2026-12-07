@@ -20,16 +20,20 @@ const FIRST_EXAMPLE = ISSUE1.sections.flatMap((s) => s.blocks).find((b) => b.typ
 const DL_DIR = mkdtempSync(join(tmpdir(), "pd-smoke-"));
 const Core = require(join(REPO, "assets/core.js"));
 const CONFIG = JSON.parse(readFileSync(join(REPO, "src/config.json"), "utf8"));
+// 매일 새 호가 붙어도 결과가 같도록, 페이지에는 기본으로 1일차만 있는 목록을 준다.
+const MANIFEST = JSON.parse(readFileSync(join(REPO, "issues/manifest.json"), "utf8"));
+const MANIFEST1 = { issues: MANIFEST.issues.filter((e) => e.day === 1) };
 const server = await startServer(8766);
 const browser = await chromium.launch();
 const failures = [];
 const pageErrors = [];
 
-async function open(hash, { date = "2026-12-07T08:00:00+09:00", width = 1280, height = 900, scheme = "light", pyodideBase = "/vendor/pyodide/", blockStorage = false } = {}) {
+async function open(hash, { date = "2026-12-07T08:00:00+09:00", width = 1280, height = 900, scheme = "light", pyodideBase = "/vendor/pyodide/", blockStorage = false, storage = null, setup = null, manifest = MANIFEST1 } = {}) {
   const context = await browser.newContext({ viewport: { width, height }, colorScheme: scheme, deviceScaleFactor: 1, acceptDownloads: true });
   await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: server.base });
   await context.route(/fonts\.(googleapis|gstatic)\.com/, (route) => route.abort());
   await context.addInitScript((base) => { window.PYODIDE_BASE = base; }, pyodideBase);
+  await context.route(/\/issues\/manifest\.json/, (r) => r.fulfill({ json: manifest }));
   if (blockStorage) {
     await context.addInitScript(() => {
       Object.defineProperty(window, "localStorage", {
@@ -38,6 +42,12 @@ async function open(hash, { date = "2026-12-07T08:00:00+09:00", width = 1280, he
       });
     });
   }
+  if (storage) {
+    await context.addInitScript((items) => {
+      for (const [k, v] of Object.entries(items)) localStorage.setItem(k, v);
+    }, storage);
+  }
+  if (setup) await setup(context);
   const page = await context.newPage();
   page.on("pageerror", (e) => pageErrors.push(`${hash}: ${e.message}`));
   await page.clock.setFixedTime(new Date(date));
@@ -94,7 +104,8 @@ try {
     expect(await page.locator(".example").count() >= 10, "examples");
     expect(await page.locator(".corner-nav button").count() === 5, "5 corner buttons");
     expect(await page.locator(".cal-grid .tile").count() === 50, "50 calendar tiles");
-    expect(await page.locator(".cal-grid .tile.today").count() === 1, "one today tile");
+    expect(await page.locator(".cal-grid .tile.next").count() === 1, "one next tile");
+    expect(await page.locator(".cal-week").count() === 0, "no weekday row");
     expect(await page.locator("main script").count() === 0, "no script from content");
     await close();
   });
@@ -134,16 +145,38 @@ try {
     await close();
   });
 
-  await check("12-09 with only day 1 shows 'today's issue in preparation'", async () => {
-    const { page, close } = await open("#today", { date: "2026-12-09T08:00:00+09:00" });
-    expect((await page.textContent("#app")).includes("오늘 호 준비 중"), "notice");
+  const DONE1 = { "pd:progress:day-01": JSON.stringify({ day: 1, done: true, doneOn: "2026-12-07" }) };
+
+  await check("when every published issue is done, #today says so and shows the latest", async () => {
+    const { page, close } = await open("#today", { storage: DONE1 });
+    expect((await page.textContent("#app")).includes("나온 호를 모두 끝냈어요"), "notice");
     expect((await page.textContent("#cover-title")).trim() === DAY1_TITLE, "latest issue");
     await close();
   });
 
-  await check("before the start shows day 1 as a preview", async () => {
-    const { page, close } = await open("#today", { date: "2026-12-05T20:00:00+09:00" });
-    expect((await page.textContent("#app")).includes("미리"), "preview notice");
+  await check("#today skips finished issues and shows the first unfinished one", async () => {
+    const day2 = { ...ISSUE1, day: 2, date: "2026-12-08", kind: "weekday", title: "둘째 호 시험" };
+    const manifest = { issues: [...MANIFEST1.issues, { ...MANIFEST1.issues[0], day: 2, date: "2026-12-08", kind: "weekday", title: "둘째 호 시험" }] };
+    const setup = (context) => context.route(/\/issues\/day-02\.json/, (r) => r.fulfill({ json: day2 }));
+    const { page, close } = await open("#today", { storage: DONE1, setup, manifest });
+    expect((await page.textContent("#cover-title")).trim() === "둘째 호 시험", "first unfinished issue");
+    expect(await page.locator('.cal-grid .tile.next[data-day="2"]').count() === 1, "next tile is day 2");
+    expect((await page.textContent('a[data-nav="today"]')).trim() === "이어서", "nav label");
+    await close();
+  });
+
+  const DATE_RE = /\d{4}년|\d{1,2}월 \d{1,2}일|[월화수목금토일]요일|4시 47분/;
+  await check("the site shows no calendar dates", async () => {
+    const { page, close } = await open("#today");
+    const chrome = [await page.textContent(".cover"), await page.textContent(".site-foot"),
+      ...(await page.locator(".notice").allTextContents())].join("\n");
+    expect(!DATE_RE.test(chrome), `cover/footer: ${chrome.match(DATE_RE)}`);
+    for (const [hash, view] of [["#archive", "archive"], ["#map", "map"], ["#progress", "progress"], ["#day-7", "missing"]]) {
+      await page.evaluate((h) => { location.hash = h; }, hash);
+      await page.waitForFunction((v) => document.querySelector("#app").dataset.view === v, view);
+      const text = await page.textContent("#app");
+      expect(!DATE_RE.test(text), `${hash}: ${text.match(DATE_RE)}`);
+    }
     await close();
   });
 
@@ -322,6 +355,7 @@ try {
     await page.click('a[data-nav="progress"]');
     await page.waitForSelector('#app[data-view="progress"]');
     expect((await page.locator(".stat-value").first().textContent()).startsWith("1"), "1 done issue");
+    expect((await page.locator(".stat-value").nth(1).textContent()).startsWith("1"), "streak counts the day it was finished");
     expect((await page.textContent("#app")).includes("기기마다 따로 저장돼요"), "device note");
     await page.waitForTimeout(1200);
     await page.reload();

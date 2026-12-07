@@ -12,9 +12,7 @@
   };
   const PART_NAME = { 1: "1부 파이썬 다시 잡기", 2: "2부 파이썬답게 + 도구", 3: "3부 자료구조·알고리즘", 4: "4부 종합" };
   const TAG_LABEL = { project: "미니 프로젝트", retry: "재도전" };
-  const WEEKDAY_LONG = ["일요일", "월요일", "화요일", "수요일", "목요일", "금요일", "토요일"];
   const CIRCLED = ["①", "②", "③", "④", "⑤", "⑥"];
-  const DAY_MS = 86400000;
 
   const S = {
     config: null, curriculum: null, manifest: null, today: null,
@@ -26,14 +24,7 @@
   // ---------------------------------------------------------------- 작은 도구
 
   const pad2 = (n) => String(n).padStart(2, "0");
-  const isoToMs = (iso) => Date.parse(`${iso}T00:00:00Z`);
-  const msToIso = (ms) => new Date(ms).toISOString().slice(0, 10);
   const total = () => S.config.total_days || 50;
-
-  function longDate(iso) {
-    const d = new Date(isoToMs(iso));
-    return `${d.getUTCFullYear()}년 ${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일 ${WEEKDAY_LONG[d.getUTCDay()]}`;
-  }
 
   function hoursText(min) {
     const m = Math.max(0, Math.round(Number(min) || 0));
@@ -245,7 +236,7 @@
   }
 
   const backLinks = () => el("p", { class: "back-links" },
-    el("a", { href: "#today", text: "오늘 호 보기" }),
+    el("a", { href: "#today", text: "이어서 공부하기" }),
     el("a", { href: "#map", text: "50일 지도 보기" }));
 
   function parseHash(hash) {
@@ -258,7 +249,7 @@
   }
 
   async function route() {
-    // 모르는 해시는 무시한다. 처음 열 때만 오늘 호로 간다.
+    // 모르는 해시는 무시한다. 처음 열 때만 '이어서'로 간다.
     const r = parseHash(location.hash) || (S.rendered ? null : { view: "today" });
     if (!r) return;
     const token = ++S.token;
@@ -275,32 +266,35 @@
     }
   }
 
-  // ---------------------------------------------------------------- 오늘 · N일차
+  // ---------------------------------------------------------------- 이어서 · N일차
 
+  // '이어서'는 날짜와 상관없이, 나온 호 가운데 아직 끝내지 않은 첫 호를 보여 준다.
   async function showToday(token) {
-    const cur = Core.currentIssue(S.manifest, S.today);
-    if (!cur) {
-      const first = Core.dayDate(S.config, 1);
+    const next = Core.nextToStudy(S.manifest, store.allProgress());
+    if (!next) {
       mount("missing", page("아직 나온 호가 없어요", [
-        el("p", { text: `1일차는 ${Core.koreanDate(first)} 아침에 나와요.` }), backLinks()]), "오늘");
+        el("p", { text: NEW_ISSUE_TEXT }), backLinks()]), "이어서");
       return;
     }
-    const issue = await loadIssue(cur.entry.day);
+    const issue = await loadIssue(next.entry.day);
     if (token !== S.token) return;
-    renderIssue(issue, todayNotices(cur));
+    renderIssue(issue, continueNotices(next));
   }
 
-  function todayNotices(cur) {
-    if (cur.isToday) return [];
-    const e = cur.entry;
-    if (cur.upcoming) return [`${Core.koreanDate(e.date)} 아침에 ${e.day}일차가 나와요. 미리 볼 수 있어요.`];
-    if (S.today > Core.dayDate(S.config, total())) {
-      return [`${total()}일 과정이 끝났어요. 지난 호와 진도는 그대로 볼 수 있어요.`];
-    }
-    if (Core.dayForDate(S.config, S.today) === null) {
-      return [`오늘은 쉬는 날이에요. 가장 최근 호인 ${e.day}일차를 보여 드려요.`];
-    }
-    return [`오늘 호 준비 중이에요. 가장 최근 호인 ${e.day}일차(${Core.koreanDate(e.date)})를 보여 드려요.`];
+  const NEW_ISSUE_TEXT = "새 호는 매일 아침 한 개씩 차례로 나와요.";
+
+  function continueNotices(next) {
+    if (!next.allDone) return [];
+    if (published().length >= total()) return [`${total()}개 호를 모두 끝냈어요. 지난 호와 진도는 그대로 볼 수 있어요.`];
+    return [`나온 호를 모두 끝냈어요. ${NEW_ISSUE_TEXT} 가장 최근 호인 ${next.entry.day}일차를 보여 드려요.`];
+  }
+
+  // 표지 진도판에서 '다음 공부'로 표시할 일차. 나온 호를 다 끝냈으면 다음에 나올 호.
+  function nextDay() {
+    const next = Core.nextToStudy(S.manifest, store.allProgress());
+    if (!next) return 1;
+    if (!next.allDone) return next.entry.day;
+    return next.entry.day < total() ? next.entry.day + 1 : null;
   }
 
   async function showDay(day, token) {
@@ -311,8 +305,7 @@
     }
     const issue = await loadIssue(day);
     if (token !== S.token) return;
-    const notices = entry.date > S.today ? [`${Core.koreanDate(entry.date)} 아침에 나오는 호예요. 미리 볼 수 있어요.`] : [];
-    renderIssue(issue, notices);
+    renderIssue(issue, []);
   }
 
   function showMissing(day) {
@@ -322,7 +315,7 @@
     }
     const plan = S.curriculum.days.find((d) => d.day === day);
     mount("missing", page(`${day}일차는 아직 나오지 않았어요`, [
-      el("p", { text: `${Core.koreanDate(Core.dayDate(S.config, day))} 아침에 나올 예정이에요.` }),
+      el("p", { text: NEW_ISSUE_TEXT }),
       plan ? el("p", {}, "예정 주제: ", el("strong", { text: plan.title })) : null,
       backLinks(),
     ]), `${day}일차`);
@@ -369,7 +362,6 @@
             el("span", { class: "issue-total", "aria-hidden": "true", text: `/ ${total()}` }),
             srOnly(`${total()}일 중 ${issue.day}일차`)),
           el("p", { class: "cover-meta" },
-            el("span", { text: longDate(issue.date) }),
             el("span", { text: [PART_NAME[issue.part], kind].filter(Boolean).join(", ") }))),
         el("div", { class: "cover-title-block" },
           el("h1", { id: "cover-title", text: issue.title }),
@@ -377,7 +369,7 @@
         calendar(issue.day),
         el("div", { class: "cover-details" },
           el("section", { class: "goals", "aria-labelledby": "goals-t" },
-            el("h2", { id: "goals-t", class: "cover-h", text: "오늘의 목표" }),
+            el("h2", { id: "goals-t", class: "cover-h", text: "이번 호 목표" }),
             el("ul", {}, issue.goals.map((g) => inline(g, "li")))),
           el("section", { class: "timeplan", "aria-labelledby": "plan-t" },
             el("h2", { id: "plan-t", class: "cover-h", text: `시간표 ${hoursText(minutes)}` }),
@@ -391,48 +383,32 @@
             inline(issue.tip, "p")) : null)));
   }
 
-  // 표지 그림: 50칸 달력. 열은 월~일, 건너뛰는 날은 '쉼' 칸.
+  // 표지 그림: 50칸 진도판. 한 줄에 7칸이라 복습 호(7·14·21…일차)가 맨 오른쪽 줄에 모인다.
   function calendar(viewDay) {
     const pub = new Set(published().map((e) => e.day));
-    const last = Core.dayDate(S.config, total());
-    const startMs = isoToMs(S.config.start_date);
-    const lead = (new Date(startMs).getUTCDay() + 6) % 7; // 월요일 = 0
+    const upNext = nextDay();
     const cells = [];
-    for (let i = 0; i < lead; i++) cells.push(el("li", { class: "cal-pad", "aria-hidden": "true" }));
-    let hasRest = false;
-    for (let ms = startMs; ; ms += DAY_MS) {
-      const iso = msToIso(ms);
-      const day = Core.dayForDate(S.config, iso);
-      if (day === null) {
-        hasRest = true;
-        cells.push(el("li", { class: "cal-rest" },
-          el("span", { "aria-hidden": "true", text: "쉼" }), srOnly(`${Core.koreanDate(iso)} 쉬는 날`)));
-      } else {
-        cells.push(tile(day, iso, pub.has(day), viewDay));
-      }
-      if (iso >= last) break;
-    }
+    for (let day = 1; day <= total(); day++) cells.push(tile(day, pub.has(day), viewDay, upNext));
     const animate = !S.animated;
     S.animated = true;
     return el("figure", { class: "cal" },
-      el("div", { class: "cal-week", "aria-hidden": "true" }, [..."월화수목금토일"].map((d) => el("span", { text: d }))),
-      el("ol", { class: animate ? "cal-grid animate" : "cal-grid", "aria-label": `${total()}일 달력` }, cells),
+      el("ol", { class: animate ? "cal-grid animate" : "cal-grid", "aria-label": `${total()}일 진도판` }, cells),
       el("figcaption", { class: "cal-legend" },
-        legendItem("done", "끝낸 호"), legendItem("today", "오늘"), legendItem("published", "나온 호"),
-        legendItem("upcoming", "나올 호"), hasRest ? legendItem("rest", "쉬는 날") : null));
+        legendItem("done", "끝낸 호"), legendItem("next", "다음 공부"), legendItem("published", "나온 호"),
+        legendItem("upcoming", "나올 호")));
   }
 
   const legendItem = (cls, text) => el("span", { class: "legend-item" }, el("i", { class: `swatch ${cls}`, "aria-hidden": "true" }), text);
 
-  function tile(day, iso, isPub, viewDay) {
+  function tile(day, isPub, viewDay, upNext) {
     const done = Boolean(isPub && store.getProgress(day).done);
-    const isToday = iso === S.today;
+    const isNext = day === upNext;
     const cls = ["tile", isPub ? "published" : "upcoming"];
     if (done) cls.push("done");
-    if (isToday) cls.push("today");
+    if (isNext) cls.push("next");
     if (day === viewDay) cls.push("current");
-    const state = [isToday ? "오늘" : null, done ? "끝냄" : isPub ? "나옴" : "아직 안 나옴"].filter(Boolean).join(", ");
-    const label = `${day}일차 ${Core.koreanDate(iso)} ${state}`;
+    const state = [isNext ? "다음 공부" : null, done ? "끝냄" : isPub ? "나옴" : "아직 안 나옴"].filter(Boolean).join(", ");
+    const label = `${day}일차 ${state}`;
     return el("li", { class: cls.join(" "), style: `--i:${day}`, title: label, "data-day": day },
       isPub
         ? el("a", { href: `#day-${day}`, "aria-label": label, "aria-current": day === viewDay ? "page" : null }, String(day))
@@ -688,7 +664,8 @@
       field("오류 신고(문제나 해설이 틀린 곳)", el("textarea", { id: "fb-error", name: "errorReport", rows: 2, text: progress.errorReport || "" })),
       el("p", { class: "done-line" },
         el("input", { type: "checkbox", id: "fb-done", name: "done", checked: Boolean(progress.done) }),
-        el("label", { for: "fb-done", text: "오늘 호를 끝냈어요" })),
+        el("label", { for: "fb-done", text: "이 호를 끝냈어요" })),
+      el("p", { class: "done-hint", text: "체크하면 '이어서'가 다음 호를 보여 줘요." }),
       el("p", { class: "report-line" },
         el("a", { class: "btn primary report-link", href: reportHref(issue, progress), target: "_blank", rel: "noopener noreferrer", text: "학습 보고 보내기" })),
       el("p", { class: "privacy", text: "학습 보고는 공개 GitHub 이슈로 올라가요. 이름·학교·연락처 같은 개인 정보는 적지 마세요." }),
@@ -731,6 +708,9 @@
     if (form) {
       const issue = DATA.get(form);
       const fb = readFeedback(form);
+      // 연속 기록은 날짜가 아니라 '호를 끝낸 날'로 센다. 처음 끝낸 날만 적고, 체크를 풀면 지운다.
+      if (!fb.done) fb.doneOn = null;
+      else if (!store.getProgress(issue.day).done) fb.doneOn = Core.todayISO(new Date(), S.config.timezone);
       store.patchProgress(issue.day, fb);
       const cell = document.querySelector(`.cal-grid .tile[data-day="${issue.day}"]`);
       if (cell) cell.classList.toggle("done", fb.done);
@@ -769,7 +749,7 @@
             el("span", { class: "a-day", text: `${e.day}일차` }),
             el("span", { class: "a-title", text: e.title }),
             el("span", { class: "a-meta" },
-              el("span", { text: Core.koreanDate(e.date) }),
+              el("span", { text: PART_NAME[e.part] || `${e.part}부` }),
               e.kind !== "weekday" ? el("span", { text: KIND_LABEL[e.kind] }) : null),
             done ? el("span", { class: "a-done", text: "끝냄" }) : null));
       })),
@@ -778,6 +758,7 @@
 
   function showMap() {
     const pub = new Map(published().map((e) => [e.day, e]));
+    const upNext = nextDay();
     const parts = new Map();
     for (const d of S.curriculum.days) {
       if (!parts.has(d.part)) parts.set(d.part, []);
@@ -790,19 +771,17 @@
           el("h2", { id: `part-${part}` },
             el("span", { text: PART_NAME[part] || `${part}부` }),
             el("span", { class: "part-range", text: `${days[0].day}–${days[days.length - 1].day}일차` })),
-          el("ol", { class: "map-list" }, days.map((d) => mapDay(d, pub.get(d.day)))))),
+          el("ol", { class: "map-list" }, days.map((d) => mapDay(d, pub.get(d.day), upNext))))),
     ]), "50일 지도");
   }
 
-  function mapDay(d, entry) {
-    const date = Core.dayDate(S.config, d.day);
+  function mapDay(d, entry, upNext) {
     const p = entry ? store.getProgress(d.day) : null;
     const cls = ["map-day", entry ? "published" : "upcoming"];
-    if (date === S.today) cls.push("today");
+    if (d.day === upNext) cls.push("next");
     if (p && p.done) cls.push("done");
     return el("li", { class: cls.join(" ") },
       el("span", { class: "m-no", text: String(d.day) }),
-      el("span", { class: "m-date", text: Core.koreanDate(date) }),
       entry ? el("a", { class: "m-title", href: `#day-${d.day}`, text: entry.title }) : el("span", { class: "m-title", text: d.title }),
       d.kind !== "weekday" ? el("span", { class: "m-kind", text: KIND_LABEL[d.kind] }) : null,
       p && p.done ? el("span", { class: "m-done", text: "끝냄" }) : null);
@@ -818,7 +797,7 @@
     mount("progress", page("진도", [
       el("dl", { class: "stats" },
         stat("끝낸 호", `${agg.doneDays}개`, `나온 호 ${list.length}개 중`),
-        stat("연속 기록", `${agg.streak}일`, "가장 최근 호부터 이어서 끝낸 호"),
+        stat("연속 기록", `${agg.streak}일`, "호를 끝낸 날이 하루도 빠지지 않고 이어진 날 수"),
         stat("통과한 문제", `${agg.passed}개`, `지금까지 나온 필수 문제 ${agg.totalRequired}개`),
         stat("공부한 시간", hoursText(agg.minutes), "마무리에 적은 걸린 시간의 합"),
         stat("퀴즈 정답", `${agg.quizCorrect}/${agg.quizAnswered}`, "푼 문항 중 맞힌 문항")),

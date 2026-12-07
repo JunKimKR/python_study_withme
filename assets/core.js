@@ -8,7 +8,6 @@
   "use strict";
 
   const DAY_MS = 86400000;
-  const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
   const pad = (n) => String(n).padStart(2, "0");
 
   function parseISO(iso) {
@@ -21,29 +20,7 @@
     return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
   }
 
-  // ---------------------------------------------------------------- 달력
-
-  function dayDate(config, day) {
-    if (!Number.isInteger(day) || day < 1) return null;
-    const skips = new Set(config.skip_dates || []);
-    let ms = parseISO(config.start_date);
-    let count = 0;
-    for (;;) {
-      const iso = fmtISO(ms);
-      if (!skips.has(iso) && ++count === day) return iso;
-      ms += DAY_MS;
-    }
-  }
-
-  function dayForDate(config, iso) {
-    const skips = new Set(config.skip_dates || []);
-    if (iso < config.start_date || skips.has(iso)) return null;
-    let count = 0;
-    for (let ms = parseISO(config.start_date), end = parseISO(iso); ms <= end; ms += DAY_MS) {
-      if (!skips.has(fmtISO(ms))) count++;
-    }
-    return count <= (config.total_days || 50) ? count : null;
-  }
+  // ---------------------------------------------------------------- 날짜
 
   function todayISO(now = new Date(), tz = "Asia/Seoul") {
     try {
@@ -56,25 +33,15 @@
     }
   }
 
-  function koreanDate(iso) {
-    const d = new Date(parseISO(iso));
-    return `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일(${WEEKDAYS[d.getUTCDay()]})`;
+  function prevIso(iso) {
+    return fmtISO(parseISO(iso) - DAY_MS);
   }
 
-  // ---------------------------------------------------------------- 오늘 호
+  // ---------------------------------------------------------------- 나온 호
 
   function sortedIssues(manifest) {
     const list = manifest && Array.isArray(manifest.issues) ? manifest.issues.slice() : [];
     return list.sort((a, b) => a.day - b.day);
-  }
-
-  function currentIssue(manifest, todayIso) {
-    const list = sortedIssues(manifest);
-    if (!list.length) return null;
-    const past = list.filter((e) => e.date <= todayIso);
-    if (!past.length) return { entry: list[0], isToday: false, upcoming: true };
-    const entry = past[past.length - 1];
-    return { entry, isToday: entry.date === todayIso, upcoming: false };
   }
 
   // ---------------------------------------------------------------- 진도 집계
@@ -100,14 +67,26 @@
         if (q.correct) agg.quizCorrect++;
       }
     }
-    let i = list.length - 1;
-    // 오늘 호를 아직 못 끝냈다고 연속 기록이 끊기지는 않는다.
-    if (todayIso && i >= 0 && list[i].date === todayIso && !isDone(list[i].day)) i--;
-    while (i >= 0 && isDone(list[i].day)) {
+    // 연속 기록: 호를 끝낸 날(doneOn, 한국 날짜)이 오늘이나 어제부터 하루도 빠짐없이 이어진 날 수.
+    // 발행일과는 상관없다(독자는 자기 속도로 따라온다).
+    const doneOn = new Set(list.filter((e) => isDone(e.day) && typeof prog(e.day).doneOn === "string").map((e) => prog(e.day).doneOn));
+    let d = todayIso || null;
+    if (d && !doneOn.has(d)) d = prevIso(d);
+    while (d && doneOn.has(d)) {
       agg.streak++;
-      i--;
+      d = prevIso(d);
     }
     return agg;
+  }
+
+  // 이어서 공부할 호: 나온 호 중 아직 안 끝낸 첫 호. 다 끝냈으면 마지막 호와 allDone.
+  function nextToStudy(manifest, progressByDay) {
+    const list = sortedIssues(manifest);
+    if (!list.length) return null;
+    const byDay = progressByDay || {};
+    const isDone = (day) => Boolean((byDay[day] || byDay[String(day)] || {}).done);
+    const entry = list.find((e) => !isDone(e.day));
+    return entry ? { entry, allDone: false } : { entry: list[list.length - 1], allDone: true };
   }
 
   function dayStats(issue, progress) {
@@ -249,7 +228,7 @@
   }
 
   return {
-    dayDate, dayForDate, todayISO, koreanDate, currentIssue, aggregate, dayStats,
+    todayISO, nextToStudy, aggregate, dayStats,
     buildLocalFile, reportIssueUrl, handleTab, indentOnEnter,
   };
 });

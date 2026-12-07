@@ -7,76 +7,48 @@ import { spawnSync } from "node:child_process";
 const require = createRequire(import.meta.url);
 const PDCore = require("../../assets/core.js");
 const ROOT = new URL("../../", import.meta.url);
-const cfg = JSON.parse(readFileSync(new URL("src/config.json", ROOT), "utf8"));
 const harnessSrc = readFileSync(new URL("tools/harness.py", ROOT), "utf8");
 
 const entry = (day, date, extra = {}) => ({ day, date, title: `${day}일차`, kind: "weekday", part: 1, minutes: 180, required: 8, published_at: `${date}T04:50:00+09:00`, ...extra });
 
 // --- 날짜 ---
 
-test("dayDate follows the calendar", () => {
-  assert.equal(PDCore.dayDate(cfg, 1), "2026-12-07");
-  assert.equal(PDCore.dayDate(cfg, 26), "2027-01-01");
-  assert.equal(PDCore.dayDate(cfg, 50), "2027-01-25");
-});
-
-test("dayDate and dayForDate respect skip_dates", () => {
-  const skipped = { ...cfg, skip_dates: ["2026-12-09"] };
-  assert.equal(PDCore.dayDate(skipped, 2), "2026-12-08");
-  assert.equal(PDCore.dayDate(skipped, 3), "2026-12-10");
-  assert.equal(PDCore.dayForDate(skipped, "2026-12-09"), null);
-  assert.equal(PDCore.dayForDate(skipped, "2026-12-10"), 3);
-});
-
-test("dayForDate outside the run is null", () => {
-  assert.equal(PDCore.dayForDate(cfg, "2026-12-06"), null);
-  assert.equal(PDCore.dayForDate(cfg, "2026-12-07"), 1);
-  assert.equal(PDCore.dayForDate(cfg, "2027-01-25"), 50);
-  assert.equal(PDCore.dayForDate(cfg, "2027-01-26"), null);
-});
-
 test("todayISO uses Korean time", () => {
   assert.equal(PDCore.todayISO(new Date("2026-12-06T16:30:00Z")), "2026-12-07");
   assert.equal(PDCore.todayISO(new Date("2026-12-06T14:59:00Z")), "2026-12-06");
-});
-
-test("koreanDate formats month, day and weekday", () => {
-  assert.equal(PDCore.koreanDate("2026-12-07"), "12월 7일(월)");
-  assert.equal(PDCore.koreanDate("2027-01-01"), "1월 1일(금)");
-});
-
-// --- 오늘 호 ---
-
-test("currentIssue picks the latest issue up to today", () => {
-  const manifest = { issues: [entry(1, "2026-12-07"), entry(2, "2026-12-08")] };
-  assert.deepEqual(PDCore.currentIssue(manifest, "2026-12-09"), { entry: manifest.issues[1], isToday: false, upcoming: false });
-  assert.deepEqual(PDCore.currentIssue(manifest, "2026-12-08"), { entry: manifest.issues[1], isToday: true, upcoming: false });
-  assert.equal(PDCore.currentIssue({ issues: [] }, "2026-12-09"), null);
-  assert.equal(PDCore.currentIssue(null, "2026-12-09"), null);
-});
-
-test("currentIssue before the start shows the first issue as upcoming", () => {
-  const manifest = { issues: [entry(1, "2026-12-07")] };
-  assert.deepEqual(PDCore.currentIssue(manifest, "2026-12-05"), { entry: manifest.issues[0], isToday: false, upcoming: true });
 });
 
 // --- 진도 집계 ---
 
 const prog = (done, extra = {}) => ({ done, quiz: {}, ex: {}, rating: null, minutes: null, ...extra });
 
-test("aggregate counts done days and streak from the latest issue", () => {
+test("aggregate counts done days", () => {
   const manifest = { issues: [entry(1, "2026-12-07"), entry(2, "2026-12-08"), entry(3, "2026-12-09")] };
   const agg = PDCore.aggregate({ 1: prog(true), 2: prog(true), 3: prog(false) }, manifest);
   assert.equal(agg.doneDays, 2);
-  assert.equal(agg.streak, 0);
 });
 
-test("aggregate streak skips today's unfinished issue when today is given", () => {
+test("aggregate streak counts consecutive days on which an issue was finished, not publish dates", () => {
   const manifest = { issues: [entry(1, "2026-12-07"), entry(2, "2026-12-08"), entry(3, "2026-12-09")] };
-  const byDay = { 1: prog(false), 2: prog(true), 3: prog(false) };
-  assert.equal(PDCore.aggregate(byDay, manifest, "2026-12-09").streak, 1);
-  assert.equal(PDCore.aggregate(byDay, manifest, "2026-12-10").streak, 0);
-  assert.equal(PDCore.aggregate({ ...byDay, 3: prog(true) }, manifest, "2026-12-09").streak, 2);
+  // 1월에 공부를 시작한 독자: 발행일과 상관없이 끝낸 날(doneOn)로 센다.
+  const byDay = { 1: prog(true, { doneOn: "2027-01-04" }), 2: prog(true, { doneOn: "2027-01-05" }), 3: prog(false) };
+  assert.equal(PDCore.aggregate(byDay, manifest, "2027-01-05").streak, 2);
+  assert.equal(PDCore.aggregate(byDay, manifest, "2027-01-06").streak, 2, "오늘 아직 안 끝냈어도 어제까지 이어지면 유지");
+  assert.equal(PDCore.aggregate(byDay, manifest, "2027-01-07").streak, 0, "하루를 건너뛰면 끊김");
+  const twoInOneDay = { 1: prog(true, { doneOn: "2027-01-05" }), 2: prog(true, { doneOn: "2027-01-05" }) };
+  assert.equal(PDCore.aggregate(twoInOneDay, manifest, "2027-01-05").streak, 1, "같은 날 두 호는 하루");
+  assert.equal(PDCore.aggregate({ 1: prog(true) }, manifest, "2027-01-05").streak, 0, "doneOn 없는 기록은 세지 않음");
+  assert.equal(PDCore.aggregate(byDay, manifest).streak, 0, "오늘을 모르면 0");
+});
+
+test("nextToStudy gives the first published issue that is not done", () => {
+  const manifest = { issues: [entry(2, "2026-12-08"), entry(1, "2026-12-07"), entry(3, "2026-12-09")] };
+  assert.deepEqual(PDCore.nextToStudy(manifest, {}), { entry: manifest.issues[1], allDone: false });
+  assert.deepEqual(PDCore.nextToStudy(manifest, { 1: prog(true) }), { entry: manifest.issues[0], allDone: false });
+  assert.deepEqual(PDCore.nextToStudy(manifest, { 1: prog(true), 2: prog(false), 3: prog(true) }), { entry: manifest.issues[0], allDone: false });
+  assert.deepEqual(PDCore.nextToStudy(manifest, { 1: prog(true), 2: prog(true), 3: prog(true) }), { entry: manifest.issues[2], allDone: true });
+  assert.equal(PDCore.nextToStudy({ issues: [] }, {}), null);
+  assert.equal(PDCore.nextToStudy(null, {}), null);
 });
 
 test("aggregate sums exercises, quiz and minutes", () => {

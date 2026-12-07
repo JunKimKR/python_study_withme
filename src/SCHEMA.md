@@ -12,7 +12,7 @@
 |---|---|---|
 | `schema` | `1` | 항상 1 |
 | `day` | 정수 | 파일 이름의 NN과 같음 |
-| `date` | `"YYYY-MM-DD"` | `config.json`의 시작일·`skip_dates`로 계산한 날짜와 같음 |
+| `date` | `"YYYY-MM-DD"` | 계획 날짜: `config.json`의 시작일·`skip_dates`로 계산한 날짜와 같음(`tools/today.py`의 `issue_date`). 화면에는 보이지 않는다 |
 | `kind` · `part` · `title` | 문자열·정수·문자열 | `curriculum.json`의 그날 값과 **글자 하나까지** 같음 |
 | `subtitle` · `tip` | 문자열 | 비어 있으면 안 됨 |
 | `goals` | 문자열 3개 | 오늘의 목표 |
@@ -94,7 +94,7 @@
 
 - `stars`: 1~4. ★4는 선택(도전) 문제에만 쓴다.
 - `optional`: `false`면 필수, `true`면 선택(도전).
-- `tag`(선택): `"project"`(일요일 미니 프로젝트) 또는 `"retry"`(재도전).
+- `tag`(선택): `"project"`(복습 호 미니 프로젝트) 또는 `"retry"`(재도전).
 - `tests`: 공개(`hidden: false`) **1개 이상**, 숨김(`hidden: true`) **3개 이상**. 각 테스트는 사용자 코드의 이름들을 그대로 쓸 수 있는 독립 코드 조각이다(서로 공유하지 않음).
 - `hints`: 정확히 2개(1단계는 방향, 2단계는 거의 답).
 - 검증기 확인 사항:
@@ -140,6 +140,6 @@
 
 ## 8. 함께 고치는 파일
 
-- `issues/manifest.json`: `{"issues": [{day, date, title, kind, part, minutes, required, published_at}]}`. 일차 순서, 같은 일차는 한 번만. `date`·`title`·`kind`·`part`는 호와 같고, `minutes`는 시간표 합, `required`는 필수 문제(`optional: false`) 수, `published_at`은 `2026-12-07T04:50:00+09:00` 꼴. 페이지는 이 목록에 있는 호만 보여 준다.
+- `issues/manifest.json`: `{"issues": [{day, date, title, kind, part, minutes, required, published_at}]}`. 일차 순서, 같은 일차는 한 번만. `date`·`title`·`kind`·`part`는 호와 같고, `minutes`는 시간표 합, `required`는 필수 문제(`optional: false`) 수, `published_at`은 실제 발행 시각으로 `2026-12-07T04:50:00+09:00` 꼴(`today.py`가 하루 한 호인지 볼 때 쓴다). 페이지는 이 목록에 있는 호만 보여 준다.
   - 검증기는 manifest가 있으면 그날 항목까지 확인한다. 그래서 **호 작성 → manifest·journal 갱신 → 검증** 순서로 한다.
 - `src/journal.json`: `{"entries": [{date, day, notes}], "requests": [{date, text, status}]}`. 발행마다 조정 내용을 `entries`에 한 줄 남긴다.

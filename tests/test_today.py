@@ -23,20 +23,24 @@ def t():
     return load("today")
 
 
-@pytest.fixture(scope="module")
-def v():
-    return load("verify")
+def entry(day, published_at):
+    return {"day": day, "date": "2026-12-07", "title": f"{day}일차", "kind": "weekday", "part": 1,
+            "minutes": 180, "required": 8, "published_at": published_at}
 
 
 @pytest.fixture
 def site(tmp_path):
-    """저장소의 config·curriculum을 복사한 임시 사이트. issues/에는 day-01.json만 있다."""
+    """저장소의 config·curriculum을 복사한 임시 사이트. manifest에는 1일차(12/5 발행)만 있다."""
     (tmp_path / "src").mkdir()
     (tmp_path / "issues").mkdir()
     for name in ("config.json", "curriculum.json"):
         shutil.copy(ROOT / "src" / name, tmp_path / "src" / name)
-    (tmp_path / "issues" / "day-01.json").write_text("{}", encoding="utf-8")
+    set_manifest(tmp_path, [entry(1, "2026-12-05T15:46:48+09:00")])
     return tmp_path
+
+
+def set_manifest(site, entries):
+    (site / "issues" / "manifest.json").write_text(json.dumps({"issues": entries}), encoding="utf-8")
 
 
 def set_skips(site, skips):
@@ -50,37 +54,56 @@ def test_before_start(t, site):
     assert t.status_for(dt.date(2026, 12, 5), site) == {"status": "before", "date": "2026-12-05", "start_date": "2026-12-07"}
 
 
-def test_first_day_is_published_day_1(t, site):
-    s = t.status_for(dt.date(2026, 12, 7), site)
-    assert (s["status"], s["day"], s["kind"], s["published"]) == ("day", 1, "first", True)
-    assert s["file"] == "issues/day-01.json"
-    assert s["title"] == "다시 시작: 환경 세팅과 진단"
-
-
-def test_second_day_is_not_published(t, site):
+def test_next_is_last_published_plus_one(t, site):
     s = t.status_for(dt.date(2026, 12, 8), site)
-    assert (s["status"], s["day"], s["date"], s["kind"], s["published"], s["file"]) == (
-        "day", 2, "2026-12-08", "weekday", False, "issues/day-02.json")
+    assert (s["status"], s["day"], s["kind"], s["part"], s["file"], s["last_day"]) == (
+        "next", 2, "weekday", 1, "issues/day-02.json", 1)
+    assert s["title"] == "문자열"
 
 
-def test_last_day_and_after(t, site):
-    s = t.status_for(dt.date(2027, 1, 25), site)
-    assert (s["day"], s["kind"]) == (50, "final")
+def test_a_missed_day_does_not_leave_a_gap(t, site):
+    set_manifest(site, [entry(1, "2026-12-05T15:46:48+09:00"), entry(2, "2026-12-08T04:55:00+09:00"),
+                        entry(3, "2026-12-09T04:58:00+09:00")])
+    # 12/10, 12/11 발행이 실패해도 12/12에는 4일차를 쓴다.
+    assert t.status_for(dt.date(2026, 12, 12), site)["day"] == 4
+
+
+def test_issue_date_is_the_planned_date_not_today(t, site):
+    # 호의 date 필드(verify가 확인)는 오늘이 아니라 계획된 날짜다. 화면에는 보이지 않는다.
+    assert t.status_for(dt.date(2026, 12, 8), site)["issue_date"] == "2026-12-08"
+    set_manifest(site, [entry(1, "2026-12-05T15:46:48+09:00"), entry(2, "2026-12-08T04:55:00+09:00"),
+                        entry(3, "2026-12-09T04:58:00+09:00")])
+    assert t.status_for(dt.date(2026, 12, 12), site)["issue_date"] == "2026-12-10"
+
+
+def test_one_issue_per_day(t, site):
+    set_manifest(site, [entry(1, "2026-12-05T15:46:48+09:00"), entry(2, "2026-12-08T04:55:00+09:00")])
+    s = t.status_for(dt.date(2026, 12, 8), site)
+    assert (s["status"], s["last_day"], s["day"]) == ("published_today", 2, 3)
+
+
+def test_published_today_uses_korean_date(t, site):
+    # UTC 12/7 20:30 = 한국 12/8 05:30
+    set_manifest(site, [entry(1, "2026-12-05T15:46:48+09:00"), entry(2, "2026-12-07T20:30:00+00:00")])
+    assert t.status_for(dt.date(2026, 12, 8), site)["status"] == "published_today"
+    assert t.status_for(dt.date(2026, 12, 7), site)["status"] == "next"
+
+
+def test_done_after_the_last_issue(t, site):
+    set_manifest(site, [entry(d, "2027-01-25T04:50:00+09:00") for d in range(1, 51)])
     assert t.status_for(dt.date(2027, 1, 26), site) == {"status": "done", "date": "2027-01-26", "total_days": 50}
 
 
-def test_skip_date_is_rest_and_shifts_later_days(t, site):
+def test_skip_date_is_rest(t, site):
     set_skips(site, ["2026-12-10"])
     assert t.status_for(dt.date(2026, 12, 10), site) == {"status": "rest", "date": "2026-12-10"}
-    assert t.status_for(dt.date(2026, 12, 11), site)["day"] == 4
-    assert t.status_for(dt.date(2026, 12, 9), site)["day"] == 3
+    assert t.status_for(dt.date(2026, 12, 11), site)["day"] == 2
 
 
-def test_agrees_with_verify_expected_date(t, v, site):
-    set_skips(site, ["2026-12-25", "2026-12-26"])
-    cfg = json.loads((site / "src" / "config.json").read_text(encoding="utf-8"))
-    for n in range(1, 51):
-        assert t.status_for(v.expected_date(n, cfg), site)["day"] == n
+def test_empty_manifest_starts_at_day_1(t, site):
+    set_manifest(site, [])
+    s = t.status_for(dt.date(2026, 12, 8), site)
+    assert (s["status"], s["day"], s["last_day"]) == ("next", 1, 0)
 
 
 def test_cli_prints_json(site):
@@ -91,4 +114,4 @@ def test_cli_prints_json(site):
 
 def test_cli_defaults_to_korean_today_and_repo_root():
     out = subprocess.run([sys.executable, str(ROOT / "tools" / "today.py")], capture_output=True, text=True, check=True).stdout
-    assert json.loads(out)["status"] in {"before", "day", "rest", "done"}
+    assert json.loads(out)["status"] in {"before", "rest", "next", "published_today", "done"}
