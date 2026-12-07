@@ -9,6 +9,16 @@
       "minutes": 180,
       "required": 8,
       "published_at": "2026-12-05T15:46:48+09:00"
+    },
+    {
+      "day": 2,
+      "date": "2026-12-08",
+      "title": "문자열",
+      "kind": "weekday",
+      "part": 1,
+      "minutes": 180,
+      "required": 8,
+      "published_at": "2026-12-08T06:56:02+09:00"
     }
   ]
 }

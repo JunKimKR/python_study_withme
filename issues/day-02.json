@@ -1,0 +1,753 @@
+{
+  "schema": 1,
+  "day": 2,
+  "date": "2026-12-08",
+  "kind": "weekday",
+  "part": 1,
+  "title": "문자열",
+  "subtitle": "자르고, 붙이고, 다듬기",
+  "goals": [
+    "인덱싱과 슬라이싱(`s[1:4]`, `s[::-1]`)으로 원하는 부분을 꺼낼 수 있어요",
+    "문자열은 바꿀 수 없어서 메서드가 **새 문자열**을 돌려준다는 걸 설명할 수 있어요",
+    "`split`·`join`·`strip`·`replace`·`find`로 텍스트를 자르고 다듬을 수 있어요"
+  ],
+  "timeplan": [
+    {
+      "label": "회상 퀴즈",
+      "minutes": 15
+    },
+    {
+      "label": "본문",
+      "minutes": 45
+    },
+    {
+      "label": "연습문제",
+      "minutes": 100
+    },
+    {
+      "label": "AI 코드 검수",
+      "minutes": 15
+    },
+    {
+      "label": "마무리",
+      "minutes": 5
+    }
+  ],
+  "tip": "메서드를 불렀는데 아무 변화가 없으면, 결과를 변수에 다시 넣었는지부터 확인하세요.",
+  "quiz": {
+    "title": "회상 퀴즈 5문항",
+    "items": [
+      {
+        "id": "q1",
+        "from_day": 1,
+        "type": "output",
+        "prompt": "출력은 무엇일까요?",
+        "code": "print(-7 // 2, -7 % 2)",
+        "choices": [
+          "-4 1",
+          "-3 -1",
+          "-3 1",
+          "-4 -1"
+        ],
+        "answer": 0,
+        "explain": "`//`는 0 쪽이 아니라 **더 작은 쪽으로 내림**해서 `-3.5`가 `-4`가 돼요. `%`는 `(a // b) * b + a % b == a`가 되도록 정해져서 `-7 - (-8) = 1`이에요. 나머지의 부호는 나누는 수(2)를 따라가요."
+      },
+      {
+        "id": "q2",
+        "from_day": 1,
+        "type": "output",
+        "prompt": "출력은 무엇일까요?",
+        "code": "print(0.1 + 0.2 == 0.3, abs(0.1 + 0.2 - 0.3) < 1e-9)",
+        "choices": [
+          "True True",
+          "False True",
+          "False False",
+          "True False"
+        ],
+        "answer": 1,
+        "explain": "실수는 2진수 근삿값이라 `0.1 + 0.2`는 `0.30000000000000004`예요. 그래서 `==`는 `False`이고, 허용 오차를 두고 비교하면 `True`예요. `math.isclose()`도 같은 일을 해요."
+      },
+      {
+        "id": "q3",
+        "from_day": 1,
+        "type": "output",
+        "prompt": "출력은 무엇일까요?",
+        "code": "print(int(3.99), int(-3.99), round(2.5))",
+        "choices": [
+          "3 -3 2",
+          "4 -4 3",
+          "3 -4 2",
+          "3 -3 3"
+        ],
+        "answer": 0,
+        "explain": "`int()`는 반올림하지 않고 **0 쪽으로 잘라요**(`-3.99` → `-3`). `round(2.5)`는 정확히 가운데라 가까운 짝수인 `2`가 돼요."
+      },
+      {
+        "id": "q4",
+        "from_day": 1,
+        "type": "output",
+        "prompt": "출력은 무엇일까요?",
+        "code": "name = \"파이\"\nprint(f\"[{name:>4}] {1234567:,} {7:03d}\")",
+        "choices": [
+          "[  파이] 1,234,567 007",
+          "[파이  ] 1,234,567 007",
+          "[  파이] 1234567 007",
+          "[  파이] 1,234,567 7"
+        ],
+        "answer": 0,
+        "explain": "`:>4`는 4칸에 **오른쪽** 정렬(왼쪽을 공백으로 채움), `:,`는 천 단위 쉼표, `:03d`는 3자리로 맞추고 빈자리를 0으로 채워요."
+      },
+      {
+        "id": "q5",
+        "from_day": 1,
+        "type": "output",
+        "prompt": "출력은 무엇일까요?",
+        "code": "a = 10\nb = a\na += 5\nprint(a, b, sep=\", \", end=\"!\\n\")",
+        "choices": [
+          "15, 10!",
+          "15, 15!",
+          "15 10!",
+          "10, 10!"
+        ],
+        "answer": 0,
+        "explain": "`b = a`는 10에 이름표를 하나 더 붙인 거예요. `a += 5`는 새 값 15에 `a`를 다시 붙이니 `b`는 그대로 10이에요. `sep`은 값 사이에, `end`는 끝에 붙는 글자예요."
+      }
+    ]
+  },
+  "sections": [
+    {
+      "id": "s1",
+      "title": "인덱싱과 슬라이싱",
+      "blocks": [
+        {
+          "type": "md",
+          "text": "문자열(`str`)은 글자가 순서대로 늘어선 값이에요. 글자마다 **0부터** 번호(인덱스)가 붙고, 뒤에서부터는 **-1부터** 거꾸로 셀 수 있어요. `s[번호]`로 글자 하나를 꺼내요.\n\n```\n  p   y   t   h   o   n\n  0   1   2   3   4   5\n -6  -5  -4  -3  -2  -1\n```"
+        },
+        {
+          "type": "code",
+          "code": "s = \"python\"\nprint(s[0], s[5], s[-1], s[-2])\nprint(len(s), len(\"파이썬\"), \"파이썬\"[0])\n",
+          "expected": "p n n o\n6 3 파"
+        },
+        {
+          "type": "md",
+          "text": "`len()`은 글자 수예요. 한글도 한 글자는 한 글자로 세요.\n\n**슬라이싱(잘라 내기)** `s[시작:끝]`은 시작 번호부터 **끝 번호 바로 앞까지** 잘라서 새 문자열을 만들어요. 시작을 비우면 처음부터, 끝을 비우면 끝까지예요. 세 번째 칸에 간격(step)을 주면 건너뛰며 잘라요. 간격이 음수면 뒤에서부터 거꾸로 가요."
+        },
+        {
+          "type": "code",
+          "code": "s = \"python\"\nprint(s[1:4], s[:2], s[2:], s[-3:], s[:-3])\nprint(s[::2], s[1::2], s[::-1])\n",
+          "expected": "yth py thon hon pyt\npto yhn nohtyp"
+        },
+        {
+          "type": "md",
+          "text": "번호를 글자 **사이의 칸막이**라고 생각하면 쉬워요. `s[1:4]`는 1번 칸막이와 4번 칸막이 사이의 글자예요. 그래서\n\n- `s[a:b]`의 길이는 `b - a`예요(`s[1:4]`는 3글자).\n- 어떤 `k`든 `s[:k] + s[k:]`는 원래 문자열이에요.\n- 슬라이싱은 범위를 넘어도 에러 없이 있는 만큼만 잘라요. 하나도 없으면 빈 문자열 `''`이에요."
+        },
+        {
+          "type": "code",
+          "code": "s = \"python\"\nk = 2\nprint(s[:k] + s[k:] == s, len(s[1:4]))\nprint(repr(s[4:100]), repr(s[10:]), repr(s[3:1]))\n",
+          "expected": "True 3\n'on' '' ''"
+        },
+        {
+          "type": "note",
+          "text": "`repr()`은 값을 코드에 쓰는 모양 그대로 보여 줘요. 빈 문자열이 `''`로 보여서 출력에서 알아보기 쉬워요."
+        },
+        {
+          "type": "pitfall",
+          "title": "인덱스는 범위를 넘으면 에러예요",
+          "text": "슬라이싱과 달리 인덱스 하나로 꺼낼 때 없는 번호를 주면 `IndexError`가 나요. 길이가 6인 문자열의 마지막 번호는 `5`(또는 `-1`)예요. 마지막 글자는 `s[len(s)]`가 아니라 `s[len(s) - 1]`이나 `s[-1]`로 꺼내요."
+        },
+        {
+          "type": "code",
+          "code": "s = \"python\"\nprint(s[6])\n",
+          "expected": null,
+          "error": "IndexError"
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "title": "문자열은 바꿀 수 없어요",
+      "blocks": [
+        {
+          "type": "md",
+          "text": "문자열은 한번 만들면 안의 글자를 바꿀 수 없어요. 이런 성질을 **불변(immutable)**이라고 해요. 글자 하나를 바꾸려고 하면 에러가 나요."
+        },
+        {
+          "type": "code",
+          "code": "s = \"python\"\ns[0] = \"P\"\n",
+          "expected": null,
+          "error": "TypeError"
+        },
+        {
+          "type": "md",
+          "text": "바꾸고 싶으면 **새 문자열**을 만들어서 이름을 다시 붙여요. 슬라이싱과 `+`로 만들거나 메서드를 써요. 메서드는 원래 문자열을 그대로 두고 새 문자열을 **돌려줘요**."
+        },
+        {
+          "type": "code",
+          "code": "s = \"python\"\nt = s.upper()\nprint(s, t)\ns = \"P\" + s[1:]\nprint(s)\n",
+          "expected": "python PYTHON\nPython"
+        },
+        {
+          "type": "pitfall",
+          "title": "메서드 결과를 버리지 마세요",
+          "text": "`name.strip()`처럼 부르기만 하고 결과를 받지 않으면 `name`은 그대로예요. 에러도 나지 않아서 알아차리기 어려워요. `name = name.strip()`처럼 다시 넣어야 해요. AI가 짠 코드에서도 자주 보이는 버그예요."
+        },
+        {
+          "type": "code",
+          "code": "name = \"  pai  \"\nname.strip()\nprint(f\"[{name}]\")\nname = name.strip()\nprint(f\"[{name}]\")\n",
+          "expected": "[  pai  ]\n[pai]"
+        },
+        {
+          "type": "md",
+          "text": "`+`는 이어 붙이기, `*`는 반복이에요. `in`은 부분 문자열이 들어 있는지 `True`/`False`로 알려 줘요. 문자열과 숫자는 `+`로 바로 붙일 수 없어서, `str()`로 바꾸거나 f-string을 써요."
+        },
+        {
+          "type": "code",
+          "code": "print(\"ab\" + \"cd\", \"ab\" * 3, \"-\" * 10)\nprint(\"th\" in \"python\", \"Py\" in \"python\")\nage = 20\nprint(\"나이: \" + str(age), f\"나이: {age}\")\n",
+          "expected": "abcd ababab ----------\nTrue False\n나이: 20 나이: 20"
+        },
+        {
+          "type": "code",
+          "code": "age = 20\nprint(\"나이: \" + age)\n",
+          "expected": null,
+          "error": "TypeError"
+        },
+        {
+          "type": "md",
+          "text": "문자열끼리 `<` `>`로 비교하면 사전처럼 첫 글자부터 차례로 비교해요. 정확히는 글자마다 붙은 번호(유니코드 코드 포인트)로 비교해서 **대문자가 소문자보다 앞**이에요. `ord()`는 글자의 번호를, `chr()`는 번호에 해당하는 글자를 알려 줘요."
+        },
+        {
+          "type": "code",
+          "code": "print(\"apple\" < \"banana\", \"Zebra\" < \"apple\", \"10\" < \"9\")\nprint(ord(\"A\"), ord(\"a\"), chr(97))\n",
+          "expected": "True True True\n65 97 a"
+        },
+        {
+          "type": "pitfall",
+          "title": "숫자를 문자열로 비교하면 틀려요",
+          "text": "`\"10\" < \"9\"`는 `True`예요. 첫 글자 `1`과 `9`를 먼저 비교하기 때문이에요. 숫자 크기로 비교하려면 `int()`로 바꾼 뒤 비교해요. 파일 이름을 정렬할 때 `file10`이 `file9`보다 앞에 오는 것도 같은 이유예요."
+        }
+      ]
+    },
+    {
+      "id": "s3",
+      "title": "자주 쓰는 메서드",
+      "blocks": [
+        {
+          "type": "md",
+          "text": "문자열 메서드는 `문자열.메서드()` 모양으로 불러요. 자주 쓰는 것만 추렸어요. 전체 목록은 [공식 문서의 문자열 메서드](https://docs.python.org/3/library/stdtypes.html#string-methods)에 있어요.\n\n| 메서드 | 예 | 결과 |\n|---|---|---|\n| `upper()` `lower()` | `\"Py\".upper()` | `'PY'` |\n| `strip()` `lstrip()` `rstrip()` | `\"  hi \\n\".strip()` | `'hi'` |\n| `replace(a, b)` | `\"a-b-c\".replace(\"-\", \"\")` | `'abc'` |\n| `split(sep)` | `\"a,b,c\".split(\",\")` | `['a', 'b', 'c']` |\n| `sep.join(목록)` | `\"-\".join([\"a\", \"b\"])` | `'a-b'` |\n| `find(x)` `rfind(x)` | `\"banana\".find(\"na\")` | `2` (없으면 `-1`) |\n| `count(x)` | `\"banana\".count(\"a\")` | `3` |\n| `startswith(x)` `endswith(x)` | `\"data.csv\".endswith(\".csv\")` | `True` |\n| `isdigit()` `isalpha()` | `\"2026\".isdigit()` | `True` |"
+        },
+        {
+          "type": "md",
+          "text": "`split()`은 문자열을 잘라 **리스트**(여러 값을 순서대로 담는 목록)로 돌려주고, `join()`은 거꾸로 리스트의 문자열들을 이어 붙여요. 리스트는 4일차에서 자세히 배워요. 이번 호에서는 `[0]`, `[-1]`처럼 문자열과 같은 방법으로 꺼낼 수 있다는 것만 알면 돼요."
+        },
+        {
+          "type": "code",
+          "code": "line = \"apple,banana,,cherry\"\nparts = line.split(\",\")\nprint(parts, parts[0], parts[-1])\nwords = \"  the quick   brown fox \".split()\nprint(words)\nprint(\" \".join(words), \"-\".join(words))\n",
+          "expected": "['apple', 'banana', '', 'cherry'] apple cherry\n['the', 'quick', 'brown', 'fox']\nthe quick brown fox the-quick-brown-fox"
+        },
+        {
+          "type": "md",
+          "text": "`split()`에 아무것도 주지 않으면 **공백·탭·줄바꿈이 몇 개든 한 덩어리**로 보고 자르고, 양 끝 공백은 무시해요. `split(\" \")`처럼 공백 한 칸을 주면 칸마다 잘라서 빈 문자열이 생겨요."
+        },
+        {
+          "type": "code",
+          "code": "s = \" a  b \"\nprint(s.split())\nprint(s.split(\" \"))\n",
+          "expected": "['a', 'b']\n['', 'a', '', 'b', '']"
+        },
+        {
+          "type": "code",
+          "code": "s = \"banana\"\nprint(s.find(\"na\"), s.rfind(\"na\"), s.find(\"x\"))\nprint(s.count(\"a\"), s.count(\"an\"), \"aaaa\".count(\"aa\"))\nprint(s.replace(\"a\", \"o\", 2), s.startswith(\"ba\"), s.endswith(\"na\"))\n",
+          "expected": "2 4 -1\n3 2 2\nbonona True True"
+        },
+        {
+          "type": "md",
+          "text": "- `find`는 왼쪽부터, `rfind`는 오른쪽부터 찾아서 **시작 번호**를 돌려줘요. 없으면 `-1`이에요.\n- `count`는 겹치지 않게 세요. 그래서 `\"aaaa\"` 안의 `\"aa\"`는 3개가 아니라 2개예요.\n- `replace(a, b, n)`처럼 세 번째 값을 주면 앞에서부터 `n`개만 바꿔요."
+        },
+        {
+          "type": "pitfall",
+          "title": "find()의 -1은 '못 찾음'이에요",
+          "text": "`s[s.find(\"x\")]`처럼 결과를 바로 인덱스로 쓰면, 못 찾았을 때 `-1`이 **마지막 글자**를 가리켜서 에러 없이 엉뚱한 값이 나와요. 꼭 있어야 하는 값을 찾을 때는 `index()`를 써요. 똑같이 시작 번호를 돌려주지만, 없으면 `ValueError`를 내서 문제를 바로 알려 줘요."
+        },
+        {
+          "type": "code",
+          "code": "print(\"banana\".index(\"x\"))\n",
+          "expected": null,
+          "error": "ValueError"
+        },
+        {
+          "type": "md",
+          "text": "`isdigit()`은 모든 글자가 숫자일 때만 `True`라서 `\"-5\"`나 `\"3.14\"`는 `False`예요. `isalpha()`는 글자(한글 포함)만 있을 때, `isalnum()`은 글자나 숫자만 있을 때 `True`예요. 빈 문자열에서는 셋 다 `False`예요."
+        },
+        {
+          "type": "code",
+          "code": "print(\"2026\".isdigit(), \"-5\".isdigit(), \"3.14\".isdigit())\nprint(\"abc\".isalpha(), \"파이썬\".isalpha(), \"a1\".isalnum(), \"\".isdigit())\nprint(\"hello world\".title(), \"|\", \"hello world\".capitalize())\n",
+          "expected": "True False False\nTrue True True False\nHello World | Hello world"
+        }
+      ]
+    },
+    {
+      "id": "s4",
+      "title": "따옴표, 특수 문자, 포맷팅",
+      "blocks": [
+        {
+          "type": "md",
+          "text": "문자열은 `'...'`와 `\"...\"` 어느 쪽으로 감싸도 같아요. 안에 따옴표가 있으면 다른 종류로 감싸요. 여러 줄은 따옴표 세 개(`\"\"\"...\"\"\"`)로 써요.\n\n역슬래시(`\\`)로 시작하는 **이스케이프 문자**는 특별한 글자 하나를 뜻해요: `\\n` 줄바꿈, `\\t` 탭, `\\\\` 역슬래시 자체, `\\\"` 따옴표."
+        },
+        {
+          "type": "code",
+          "code": "print(\"줄1\\n줄2\\t탭\")\nprint('그가 \"안녕\"이라고 했어요')\nmsg = \"\"\"여러 줄\n문자열\"\"\"\nprint(msg)\n",
+          "expected": "줄1\n줄2\t탭\n그가 \"안녕\"이라고 했어요\n여러 줄\n문자열"
+        },
+        {
+          "type": "pitfall",
+          "title": "Windows 경로의 역슬래시",
+          "text": "`\"C:\\new\\table\"`에는 `\\n`(줄바꿈)과 `\\t`(탭)가 숨어 있어요. 경로는 앞에 `r`을 붙인 **raw 문자열** `r\"C:\\new\\table\"`로 쓰거나, 역슬래시 대신 `/`를 써요. Windows의 파이썬도 경로의 `/`를 알아들어요."
+        },
+        {
+          "type": "code",
+          "code": "path = \"C:\\new\\table\"\nprint(path)\nprint(r\"C:\\new\\table\")\nprint(len(\"\\n\"), len(r\"\\n\"))\n",
+          "expected": "C:\new\table\nC:\\new\\table\n1 2"
+        },
+        {
+          "type": "md",
+          "text": "**포맷팅**은 1일차의 f-string 서식에 몇 가지를 더해요. `{}` 안에는 식이 들어가니 메서드도 부를 수 있어요. 정렬 기호 앞에 글자를 하나 쓰면 빈칸을 그 글자로 채워요(`:*^9`). 메서드 `zfill()`, `rjust()`, `ljust()`, `center()`로도 칸을 맞출 수 있어요. `zfill()`은 부호가 있으면 부호 뒤를 0으로 채워요."
+        },
+        {
+          "type": "code",
+          "code": "name, score = \"pai\", 92.5\nprint(f\"{name.upper()}|{name:*^9}|{score:>7.1f}|\")\nprint(\"7\".zfill(3), \"-5\".zfill(4), \"ab\".rjust(4, \".\"), \"ab\".ljust(4, \".\"))\n",
+          "expected": "PAI|***pai***|   92.5|\n007 -005 ..ab ab.."
+        },
+        {
+          "type": "md",
+          "text": "옛날 코드나 AI가 짠 코드에서는 `str.format()`과 `%` 서식도 자주 보여요. 읽을 수만 있으면 되고, 새로 쓸 때는 f-string이 가장 읽기 쉬워요. 서식 규칙 전체는 [공식 문서의 서식 지정 미니 언어](https://docs.python.org/3/library/string.html#formatspec)에 있어요."
+        },
+        {
+          "type": "code",
+          "code": "name, score = \"파이\", 92.5\nprint(f\"{name}님 {score:.1f}점\")\nprint(\"{}님 {:.1f}점\".format(name, score))\nprint(\"%s님 %.1f점\" % (name, score))\n",
+          "expected": "파이님 92.5점\n파이님 92.5점\n파이님 92.5점"
+        },
+        {
+          "type": "note",
+          "text": "`%s`는 문자열, `%d`는 정수, `%.1f`는 소수점 한 자리 실수가 들어갈 자리예요. 나머지 연산 `%`와 기호만 같고 다른 기능이에요."
+        }
+      ]
+    }
+  ],
+  "exercises": [
+    {
+      "id": "e1",
+      "stars": 1,
+      "title": "외치기",
+      "prompt": "문자열 `s`의 앞뒤 공백을 없애고 모두 대문자로 바꾼 뒤 끝에 `!`를 붙여 돌려주는 `shout(s)`를 완성하세요. 가운데 공백은 그대로 두고, 대소문자가 없는 글자(한글·숫자)는 그대로예요. 빈 문자열이나 공백뿐인 문자열이면 `\"!\"`만 남아요.\n\n예: `shout(\"  hello \")` → `\"HELLO!\"`",
+      "starter": "def shout(s):\n    pass\n",
+      "tests": [
+        {
+          "code": "assert shout(\"  hello \") == \"HELLO!\"",
+          "hidden": false
+        },
+        {
+          "code": "assert shout(\"\") == \"!\"",
+          "hidden": true
+        },
+        {
+          "code": "assert shout(\"   \") == \"!\"",
+          "hidden": true
+        },
+        {
+          "code": "assert shout(\"Hi  there\") == \"HI  THERE!\"",
+          "hidden": true
+        },
+        {
+          "code": "assert shout(\"파이썬 3.13 \") == \"파이썬 3.13!\"",
+          "hidden": true
+        }
+      ],
+      "hints": [
+        "`strip()`으로 앞뒤 공백을 없애고 `upper()`로 대문자로 바꿔요. 메서드는 점으로 이어 부를 수 있어요.",
+        "`return s.strip().upper() + \"!\"`"
+      ],
+      "solution": "def shout(s):\n    return s.strip().upper() + \"!\"\n",
+      "explain": "`s.strip().upper()`처럼 이어 부르면 왼쪽부터 차례로 실행돼요. `strip()`이 돌려준 새 문자열에 `upper()`를 부르는 거예요. 원래 `s`는 바뀌지 않아요. `strip()`은 공백뿐 아니라 탭과 줄바꿈도 없애요.",
+      "optional": false
+    },
+    {
+      "id": "e2",
+      "stars": 1,
+      "title": "거꾸로",
+      "prompt": "문자열 `s`를 거꾸로 뒤집어 돌려주는 `reverse_text(s)`를 완성하세요. 빈 문자열이면 빈 문자열을 돌려줘요.\n\n예: `reverse_text(\"python\")` → `\"nohtyp\"`",
+      "starter": "def reverse_text(s):\n    pass\n",
+      "tests": [
+        {
+          "code": "assert reverse_text(\"python\") == \"nohtyp\"",
+          "hidden": false
+        },
+        {
+          "code": "assert reverse_text(\"\") == \"\"",
+          "hidden": true
+        },
+        {
+          "code": "assert reverse_text(\"a\") == \"a\"",
+          "hidden": true
+        },
+        {
+          "code": "assert reverse_text(\"파이썬\") == \"썬이파\"",
+          "hidden": true
+        },
+        {
+          "code": "assert reverse_text(\"ab cd!\") == \"!dc ba\"",
+          "hidden": true
+        }
+      ],
+      "hints": [
+        "슬라이싱의 세 번째 칸(간격)에 음수를 주면 뒤에서부터 거꾸로 가요.",
+        "`return s[::-1]`"
+      ],
+      "solution": "def reverse_text(s):\n    return s[::-1]\n",
+      "explain": "`s[::-1]`은 '처음부터 끝까지, 간격 -1'이에요. 간격이 음수면 시작과 끝의 기본값이 뒤바뀌어서 마지막 글자부터 첫 글자까지 거꾸로 읽어요. `\"\".join(reversed(s))`도 같은 결과지만 `s[::-1]`을 가장 흔히 써요.",
+      "optional": false
+    },
+    {
+      "id": "e3",
+      "stars": 1,
+      "title": "카드 번호 가리기",
+      "prompt": "숫자로만 된 카드 번호 문자열 `number`(4글자 이상)를 받아, 마지막 4글자만 남기고 앞은 모두 `*`로 가린 문자열을 돌려주는 `mask_card(number)`를 완성하세요. 길이는 원래와 같아야 해요. 4글자면 가릴 게 없으니 그대로예요.\n\n예: `mask_card(\"1234567812345678\")` → `\"************5678\"`",
+      "starter": "def mask_card(number):\n    pass\n",
+      "tests": [
+        {
+          "code": "assert mask_card(\"1234567812345678\") == \"************5678\"",
+          "hidden": false
+        },
+        {
+          "code": "assert mask_card(\"1234\") == \"1234\"",
+          "hidden": true
+        },
+        {
+          "code": "assert mask_card(\"12345\") == \"*2345\"",
+          "hidden": true
+        },
+        {
+          "code": "assert mask_card(\"0000111122\") == \"******1122\"",
+          "hidden": true
+        },
+        {
+          "code": "assert mask_card(\"98765432\") == \"****5432\"",
+          "hidden": true
+        }
+      ],
+      "hints": [
+        "가릴 글자 수는 `len(number) - 4`예요. 문자열에 정수를 곱하면 반복돼요(`\"*\" * 3` → `\"***\"`).",
+        "`return \"*\" * (len(number) - 4) + number[-4:]`"
+      ],
+      "solution": "def mask_card(number):\n    return \"*\" * (len(number) - 4) + number[-4:]\n",
+      "explain": "`number[-4:]`는 '뒤에서 4번째 글자부터 끝까지'예요. `\"*\" * 0`은 빈 문자열이라 4글자짜리도 따로 처리할 필요가 없어요. 참고로 문자열에 음수를 곱해도 에러 없이 빈 문자열이 돼요.",
+      "optional": false
+    },
+    {
+      "id": "e4",
+      "stars": 2,
+      "title": "확장자",
+      "prompt": "파일 이름 `filename`에서 **마지막** 점(`.`) 뒤의 확장자를 소문자로 돌려주는 `extension(filename)`을 완성하세요. 파일 이름에는 점이 하나 이상 있어요. 점이 맨 끝에 있으면 확장자는 빈 문자열이에요.\n\n예: `extension(\"Photo.JPG\")` → `\"jpg\"`, `extension(\"archive.tar.gz\")` → `\"gz\"`",
+      "starter": "def extension(filename):\n    pass\n",
+      "tests": [
+        {
+          "code": "assert extension(\"Photo.JPG\") == \"jpg\"",
+          "hidden": false
+        },
+        {
+          "code": "assert extension(\"archive.tar.gz\") == \"gz\"",
+          "hidden": false
+        },
+        {
+          "code": "assert extension(\".gitignore\") == \"gitignore\"",
+          "hidden": true
+        },
+        {
+          "code": "assert extension(\"report.final.PDF\") == \"pdf\"",
+          "hidden": true
+        },
+        {
+          "code": "assert extension(\"notes.\") == \"\"",
+          "hidden": true
+        },
+        {
+          "code": "assert extension(\"a.b\") == \"b\"",
+          "hidden": true
+        }
+      ],
+      "hints": [
+        "마지막 점의 위치는 `rfind(\".\")`로 찾을 수 있어요. 아니면 `split(\".\")`로 잘라서 마지막 조각을 가져와도 돼요.",
+        "`return filename[filename.rfind(\".\") + 1:].lower()` 또는 `return filename.split(\".\")[-1].lower()`"
+      ],
+      "solution": "def extension(filename):\n    dot = filename.rfind(\".\")\n    return filename[dot + 1:].lower()\n",
+      "explain": "`find`는 왼쪽부터, `rfind`는 오른쪽부터 찾아요. `archive.tar.gz`에서 `find`를 쓰면 첫 점 뒤의 `tar.gz`가 나와요. `split(\".\")[-1]`도 같은 답이에요. 점이 맨 끝이면 `filename[len(filename):]`이 되어 빈 문자열이 나와요. 슬라이싱은 범위 끝에서도 에러가 나지 않아요.",
+      "optional": false
+    },
+    {
+      "id": "e5",
+      "stars": 2,
+      "title": "공백 정리",
+      "prompt": "문자열 `s`의 앞뒤 공백을 없애고, 단어 사이에 공백이 여러 개면 **한 칸**으로 줄여서 돌려주는 `tidy_spaces(s)`를 완성하세요. 탭(`\\t`)과 줄바꿈(`\\n`)도 공백으로 봐요. 빈 문자열이나 공백뿐인 문자열이면 빈 문자열을 돌려줘요.\n\n예: `tidy_spaces(\"  hello   world  \")` → `\"hello world\"`",
+      "starter": "def tidy_spaces(s):\n    pass\n",
+      "tests": [
+        {
+          "code": "assert tidy_spaces(\"  hello   world  \") == \"hello world\"",
+          "hidden": false
+        },
+        {
+          "code": "assert tidy_spaces(\"\") == \"\"",
+          "hidden": true
+        },
+        {
+          "code": "assert tidy_spaces(\"   \") == \"\"",
+          "hidden": true
+        },
+        {
+          "code": "assert tidy_spaces(\"a\\tb\\nc\") == \"a b c\"",
+          "hidden": true
+        },
+        {
+          "code": "assert tidy_spaces(\"파이   썬\") == \"파이 썬\"",
+          "hidden": true
+        },
+        {
+          "code": "assert tidy_spaces(\"one\") == \"one\"",
+          "hidden": true
+        }
+      ],
+      "hints": [
+        "`split()`에 아무것도 넣지 않으면 공백이 몇 개든 한 덩어리로 보고 잘라요. 자른 조각을 다시 이어 붙이면 돼요.",
+        "`return \" \".join(s.split())`"
+      ],
+      "solution": "def tidy_spaces(s):\n    return \" \".join(s.split())\n",
+      "explain": "`s.split()`은 공백·탭·줄바꿈 덩어리를 기준으로 자르고 양 끝 공백은 무시해서 빈 조각이 생기지 않아요. 그걸 `\" \".join()`으로 한 칸씩 띄워 붙이면 끝이에요. `split(\" \")`을 쓰면 빈 조각(`''`)이 생겨서 공백이 그대로 남아요. `replace(\"  \", \" \")`는 두 칸을 한 칸으로 바꾸는 걸 한 번만 해서, 네 칸은 두 칸으로 남아요.",
+      "optional": false
+    },
+    {
+      "id": "e6",
+      "stars": 2,
+      "title": "회문 검사",
+      "prompt": "문자열 `s`가 회문(앞에서 읽어도 뒤에서 읽어도 같은 말)이면 `True`, 아니면 `False`를 돌려주는 `is_palindrome(s)`를 완성하세요. **공백은 무시**하고 **대소문자는 구분하지 않아요**. 문장 부호는 들어오지 않아요. 빈 문자열은 회문으로 쳐요.\n\n예: `is_palindrome(\"Never odd or even\")` → `True`, `is_palindrome(\"Python\")` → `False`",
+      "starter": "def is_palindrome(s):\n    pass\n",
+      "tests": [
+        {
+          "code": "assert is_palindrome(\"Never odd or even\") is True",
+          "hidden": false
+        },
+        {
+          "code": "assert is_palindrome(\"Python\") is False",
+          "hidden": false
+        },
+        {
+          "code": "assert is_palindrome(\"\") is True",
+          "hidden": true
+        },
+        {
+          "code": "assert is_palindrome(\"a\") is True",
+          "hidden": true
+        },
+        {
+          "code": "assert is_palindrome(\"ab\") is False",
+          "hidden": true
+        },
+        {
+          "code": "assert is_palindrome(\"기러기\") is True",
+          "hidden": true
+        },
+        {
+          "code": "assert is_palindrome(\"Step on no pets\") is True",
+          "hidden": true
+        },
+        {
+          "code": "assert is_palindrome(\"A b A c\") is False",
+          "hidden": true
+        }
+      ],
+      "hints": [
+        "공백을 `replace(\" \", \"\")`로 없애고 `lower()`로 소문자로 맞춘 다음, 그걸 뒤집은 것과 비교해요.",
+        "`t = s.replace(\" \", \"\").lower()` 다음에 `return t == t[::-1]`"
+      ],
+      "solution": "def is_palindrome(s):\n    t = s.replace(\" \", \"\").lower()\n    return t == t[::-1]\n",
+      "explain": "비교식 `t == t[::-1]`은 그 자체로 `True`나 `False`라서 `if`가 필요 없어요. 정리(공백 없애기, 소문자로 맞추기)를 먼저 해서 `t`를 만들고, 그 `t`를 뒤집어 비교하는 게 핵심이에요.",
+      "optional": false
+    },
+    {
+      "id": "e7",
+      "stars": 3,
+      "title": "글자 회전",
+      "prompt": "문자열 `s`(1글자 이상)의 앞 `k`글자를 떼어 맨 뒤로 보낸 문자열을 돌려주는 `rotate(s, k)`를 완성하세요. `k`는 `len(s)`보다 클 수도 있고(그만큼 여러 바퀴 돌아요), **음수**일 수도 있어요(반대 방향: 뒤 글자를 앞으로 보내요).\n\n예: `rotate(\"python\", 2)` → `\"thonpy\"`, `rotate(\"python\", -1)` → `\"npytho\"`",
+      "starter": "def rotate(s, k):\n    pass\n",
+      "tests": [
+        {
+          "code": "assert rotate(\"python\", 2) == \"thonpy\"",
+          "hidden": false
+        },
+        {
+          "code": "assert rotate(\"python\", -1) == \"npytho\"",
+          "hidden": false
+        },
+        {
+          "code": "assert rotate(\"python\", 0) == \"python\"",
+          "hidden": true
+        },
+        {
+          "code": "assert rotate(\"python\", 6) == \"python\"",
+          "hidden": true
+        },
+        {
+          "code": "assert rotate(\"python\", 8) == \"thonpy\"",
+          "hidden": true
+        },
+        {
+          "code": "assert rotate(\"a\", 100) == \"a\"",
+          "hidden": true
+        },
+        {
+          "code": "assert rotate(\"abc\", -4) == \"cab\"",
+          "hidden": true
+        }
+      ],
+      "hints": [
+        "`s[k:] + s[:k]`이 기본 모양이에요. 그런데 `k`가 길이보다 크거나 음수면 어떻게 될까요? 1일차의 `%`를 떠올려 보세요.",
+        "`k = k % len(s)`로 먼저 0 이상 `len(s)` 미만으로 맞추고 `return s[k:] + s[:k]`"
+      ],
+      "solution": "def rotate(s, k):\n    k = k % len(s)\n    return s[k:] + s[:k]\n",
+      "explain": "한 바퀴(`len(s)`)를 돌면 제자리라서 `k`를 길이로 나눈 나머지만 보면 돼요. 파이썬의 `%`는 나누는 수가 양수면 결과가 항상 0 이상이라 음수 `k`도 알아서 맞춰져요. `-1 % 6 == 5`, 즉 왼쪽으로 5칸은 오른쪽으로 1칸과 같아요. 1일차의 시계 문제와 같은 패턴이에요. `%` 없이 `s[k:] + s[:k]`만 쓰면 `k`가 8일 때 `s[8:]`이 빈 문자열이라 원래 문자열이 그대로 나와요. 슬라이싱은 범위를 넘어도 에러가 안 나서 틀린 걸 알아차리기 어려워요.",
+      "optional": false
+    },
+    {
+      "id": "e8",
+      "stars": 3,
+      "title": "snake_case를 camelCase로",
+      "prompt": "`snake_case`(소문자 단어를 밑줄로 이은 이름)를 `camelCase`(첫 단어는 그대로 소문자, 둘째 단어부터 첫 글자만 대문자, 밑줄 없음)로 바꾸는 `to_camel(name)`을 완성하세요. `name`은 영어 소문자와 밑줄로만 되어 있고, 밑줄은 단어 사이에 하나씩만 있어요. 빈 문자열이면 빈 문자열을 돌려줘요.\n\n예: `to_camel(\"user_name\")` → `\"userName\"`, `to_camel(\"get_max_value\")` → `\"getMaxValue\"`",
+      "starter": "def to_camel(name):\n    pass\n",
+      "tests": [
+        {
+          "code": "assert to_camel(\"user_name\") == \"userName\"",
+          "hidden": false
+        },
+        {
+          "code": "assert to_camel(\"get_max_value\") == \"getMaxValue\"",
+          "hidden": false
+        },
+        {
+          "code": "assert to_camel(\"id\") == \"id\"",
+          "hidden": true
+        },
+        {
+          "code": "assert to_camel(\"\") == \"\"",
+          "hidden": true
+        },
+        {
+          "code": "assert to_camel(\"a_b_c\") == \"aBC\"",
+          "hidden": true
+        },
+        {
+          "code": "assert to_camel(\"html_parser\") == \"htmlParser\"",
+          "hidden": true
+        }
+      ],
+      "hints": [
+        "반복문 없이 메서드만으로 풀 수 있어요. `\"user_name\".title()`을 실행해 보세요. 밑줄도 단어를 나누는 경계로 봐요. 거기서 무엇을 더 고치면 될까요?",
+        "`t = name.title().replace(\"_\", \"\")` 다음에 `return t[:1].lower() + t[1:]`. 빈 문자열에서 `t[0]`은 에러지만 `t[:1]`은 빈 문자열이라 안전해요."
+      ],
+      "solution": "def to_camel(name):\n    t = name.title().replace(\"_\", \"\")\n    return t[:1].lower() + t[1:]\n",
+      "explain": "`title()` → 밑줄 없애기 → 첫 글자만 다시 소문자, 세 단계예요. 함정은 빈 문자열이에요. `t[0]`은 빈 문자열에서 `IndexError`가 나지만 슬라이싱 `t[:1]`은 빈 문자열을 돌려줘요. 참고로 `title()`은 숫자 뒤의 글자도 대문자로 바꿔요(`\"item2count\".title()` → `\"Item2Count\"`). 그래서 이 방법은 이번 문제처럼 이름이 소문자와 밑줄로만 되어 있을 때 맞아요. 반복문을 배우면(3일차) 단어를 하나씩 바꾸는 방법도 쓸 수 있어요.",
+      "optional": false
+    },
+    {
+      "id": "e9",
+      "stars": 4,
+      "title": "도전: 카이사르 암호",
+      "prompt": "영어 알파벳을 `k`칸씩 밀어서 암호를 만드는 카이사르 암호 `caesar(text, k)`를 만드세요.\n\n- 소문자는 소문자끼리, 대문자는 대문자끼리 돌아요(`z` 다음은 `a`).\n- `k`는 음수(거꾸로)이거나 26보다 클 수 있어요.\n- 알파벳이 아닌 글자(공백, 숫자, 문장 부호, 한글)는 그대로 둬요.\n\n예: `caesar(\"abc\", 1)` → `\"bcd\"`, `caesar(\"Hello, World!\", 3)` → `\"Khoor, Zruog!\"`",
+      "starter": "def caesar(text, k):\n    pass\n",
+      "tests": [
+        {
+          "code": "assert caesar(\"abc\", 1) == \"bcd\"",
+          "hidden": false
+        },
+        {
+          "code": "assert caesar(\"Hello, World!\", 3) == \"Khoor, Zruog!\"",
+          "hidden": false
+        },
+        {
+          "code": "assert caesar(\"xyz\", 3) == \"abc\"",
+          "hidden": true
+        },
+        {
+          "code": "assert caesar(\"abc\", -1) == \"zab\"",
+          "hidden": true
+        },
+        {
+          "code": "assert caesar(\"Python 3.13\", 26) == \"Python 3.13\"",
+          "hidden": true
+        },
+        {
+          "code": "assert caesar(\"파이썬 abc\", 53) == \"파이썬 bcd\"",
+          "hidden": true
+        },
+        {
+          "code": "assert caesar(\"\", 5) == \"\"",
+          "hidden": true
+        },
+        {
+          "code": "assert caesar(caesar(\"Secret Msg\", 7), -7) == \"Secret Msg\"",
+          "hidden": true
+        }
+      ],
+      "hints": [
+        "반복문 없이 풀 수 있어요. `str.maketrans(a, b)`는 'a의 글자를 같은 자리의 b 글자로 바꾸는 표'를 만들고, `text.translate(표)`가 그 표대로 바꿔요. 표에 없는 글자는 그대로 둬요. 알파벳 26글자는 `import string` 다음 `string.ascii_lowercase`, `string.ascii_uppercase`에 있어요.",
+        "`k %= 26`으로 맞춘 뒤, 밀린 소문자 알파벳은 `low[k:] + low[:k]`예요(e7의 회전). 대문자도 같은 방법으로 만들어서 `table = str.maketrans(low + up, 밀린_소문자 + 밀린_대문자)`, `return text.translate(table)`"
+      ],
+      "solution": "import string\n\n\ndef caesar(text, k):\n    k %= 26\n    low = string.ascii_lowercase\n    up = string.ascii_uppercase\n    table = str.maketrans(low + up, low[k:] + low[:k] + up[k:] + up[:k])\n    return text.translate(table)\n",
+      "explain": "e7의 회전을 알파벳 26글자에 쓴 거예요. `str.maketrans(\"abc\", \"bca\")`는 a→b, b→c, c→a로 바꾸는 표를 만들어요. `k %= 26` 덕분에 음수와 26보다 큰 값도 한 번에 맞춰져요. 반복문으로 한 글자씩 `ord()`·`chr()`(글자와 번호 바꾸기)를 써서 바꾸는 방법도 있어요. 3일차에 반복문을 배운 뒤 그 방법으로 다시 풀어 보면 좋아요.",
+      "optional": true
+    }
+  ],
+  "review": {
+    "id": "r1",
+    "title": "아이디 만들기",
+    "prompt": "AI에게 \"회원 이름과 번호로 아이디를 만들어 줘. 이름의 앞뒤 공백은 무시하고, 이름 앞 **3글자**를 대문자로 쓴 다음 `-`를 붙이고, 번호는 **5자리**로 앞을 0으로 채워 줘. 이름이 3글자보다 짧으면 이름 전체를 쓰고, 번호가 5자리보다 길면 자르지 마.\"라고 부탁했더니 아래 코드를 줬어요. 버그가 **3개** 있어요. 찾아서 고치세요.\n\n예: `make_id(\"python\", 42)` → `\"PYT-00042\"`",
+    "buggy": "def make_id(name, number):\n    name.strip()\n    code = name[0:2].upper()\n    return code + \"-\" + str(number).zfill(4)\n",
+    "tests": [
+      {
+        "code": "assert make_id(\"python\", 42) == \"PYT-00042\"",
+        "hidden": false
+      },
+      {
+        "code": "assert make_id(\"  kim\", 7) == \"KIM-00007\"",
+        "hidden": true
+      },
+      {
+        "code": "assert make_id(\"al\", 12345) == \"AL-12345\"",
+        "hidden": true
+      },
+      {
+        "code": "assert make_id(\" Minji \", 0) == \"MIN-00000\"",
+        "hidden": true
+      },
+      {
+        "code": "assert make_id(\"pai\", 1234567) == \"PAI-1234567\"",
+        "hidden": true
+      },
+      {
+        "code": "assert make_id(\"x\", 99999) == \"X-99999\"",
+        "hidden": true
+      }
+    ],
+    "solution": "def make_id(name, number):\n    name = name.strip()\n    code = name[:3].upper()\n    return code + \"-\" + str(number).zfill(5)\n",
+    "explain": "버그는 세 개예요.\n\n- `name.strip()`의 결과를 버렸어요. 문자열은 바뀌지 않으니 `name = name.strip()`처럼 다시 넣어야 해요.\n- `name[0:2]`는 0번과 1번, **2글자**예요. 앞 3글자는 `name[:3]`이에요. 끝 번호가 빠진다는 걸 놓친 하나 차이(off-by-one) 버그예요.\n- `zfill(4)`는 4자리로 채워요. 요구는 5자리예요. `f\"{number:05d}\"`로 써도 돼요.\n\n이름이 3글자보다 짧을 때 `name[:3]`이 에러 없이 이름 전체를 돌려주는 것도 확인해 보세요. 요구 사항에 나온 숫자(3글자, 5자리)를 코드의 숫자와 하나씩 맞춰 보는 게 검수의 기본이에요.",
+    "bugs": 3
+  },
+  "wrapup": {
+    "summary": [
+      "인덱스는 0부터(뒤에서는 -1부터), 슬라이싱 `s[a:b]`는 b 바로 앞까지이고 범위를 넘어도 에러가 없어요",
+      "문자열은 바꿀 수 없어요. 메서드는 새 문자열을 돌려주니 `s = s.strip()`처럼 다시 받아요",
+      "`split()`·`join()`·`strip()`·`replace()`·`find()`로 텍스트를 자르고 붙이고 다듬어요"
+    ],
+    "checklist": [
+      "`s[1:4]`와 `s[::-1]`의 결과를 실행하기 전에 손으로 써 볼 수 있다",
+      "`split()`과 `split(\" \")`의 차이를 예로 설명할 수 있다",
+      "`find()`와 `index()`가 못 찾았을 때 어떻게 다른지 말할 수 있다",
+      "AI 코드에서 메서드 결과를 버리는 버그를 찾아 고쳤다"
+    ]
+  }
+}
